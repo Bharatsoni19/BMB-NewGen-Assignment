@@ -8,122 +8,161 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.security.SecureRandom;
+import java.math.BigDecimal;
 import java.util.List;
 
 @Component
 @Profile("!prod")
 public class DevBootstrapData implements org.springframework.boot.ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DevBootstrapData.class);
-    private static final char[] PASSWORD_CHARS =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%".toCharArray();
+    private static final List<String[]> CORE_BRANCHES = List.of(
+            new String[]{"BR01", "Mumbai Central", "Mumbai", "MUM-C"},
+            new String[]{"BR02", "Delhi Connaught", "Delhi", "DEL-C"},
+            new String[]{"BR03", "Bengaluru MG Road", "Bengaluru", "BLR-MG"},
+            new String[]{"BR04", "Hyderabad Banjara", "Hyderabad", "HYD-B"},
+            new String[]{"BR05", "Chennai T Nagar", "Chennai", "CHN-TN"}
+    );
+    private static final String[] FIRST_NAMES = {
+            "Amit", "Priya", "Rahul", "Sneha", "Vikram", "Ananya", "Rohan", "Kavita", "Aditya", "Pooja",
+            "Siddharth", "Meera", "Karan", "Nisha", "Arjun", "Divya", "Varun", "Isha", "Nikhil", "Shreya"
+    };
+    private static final String[] LAST_NAMES = {
+            "Sharma", "Patel", "Verma", "Nair", "Kulkarni", "Reddy", "Iyer", "Gupta", "Mehta", "Joshi"
+    };
+
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final String configuredPassword;
+    private final boolean resetDemoPassword;
 
     public DevBootstrapData(
             JdbcTemplate jdbc,
             PasswordEncoder passwordEncoder,
-            @Value("${BMB_BOOTSTRAP_PASSWORD:}") String configuredPassword) {
+            @Value("${BMB_BOOTSTRAP_PASSWORD:}") String configuredPassword,
+            @Value("${BMB_RESET_DEMO_PASSWORD:false}") boolean resetDemoPassword) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.configuredPassword = configuredPassword;
+        this.resetDemoPassword = resetDemoPassword;
     }
 
     @Override
     public void run(org.springframework.boot.ApplicationArguments args) {
         seedBranches();
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM app_users", Integer.class);
-        if (count != null && count > 0) {
-            return;
+        boolean emptyUsers = count == null || count == 0;
+
+        if (emptyUsers && configuredPassword.isBlank()) {
+            throw new IllegalStateException(
+                    "Set BMB_BOOTSTRAP_PASSWORD in the environment before first non-production startup.");
         }
 
-        String password = configuredPassword.isBlank() ? generatePassword() : configuredPassword;
-        String passwordHash = passwordEncoder.encode(password);
-        seedStaff(passwordHash);
-        seedCustomers(passwordHash);
-        if (configuredPassword.isBlank()) {
-            log.warn("Development accounts were seeded. Shared temporary password: {}", password);
+        deactivateLegacySeededAccounts();
+
+        if (!configuredPassword.isBlank()) {
+            String passwordHash = passwordEncoder.encode(configuredPassword);
+            ensureStaff(passwordHash);
+            ensureHundredCustomers(passwordHash);
+            if (resetDemoPassword) {
+                resetDemoPassword(passwordHash);
+            }
+            if (emptyUsers) {
+                log.warn("Development accounts (1 Manager, 3 IT, 100 Customers across 5 branches) were seeded using BMB_BOOTSTRAP_PASSWORD.");
+            }
         } else {
-            log.warn("Development accounts were seeded using BMB_BOOTSTRAP_PASSWORD; the configured secret was not logged.");
+            activateExistingSimulationCustomers();
+            log.info("Existing users detected and BMB_BOOTSTRAP_PASSWORD not set; kept existing password hashes.");
         }
-        log.warn("Use these accounts only for local development.");
     }
 
     private void seedBranches() {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM branches", Integer.class);
-        if (count != null && count > 0) {
-            return;
-        }
-        List<String[]> branches = List.of(
-                new String[]{"BR01", "Mumbai Central", "Mumbai", "MUM-C"},
-                new String[]{"BR02", "Delhi Connaught", "Delhi", "DEL-C"},
-                new String[]{"BR03", "Bengaluru MG Road", "Bengaluru", "BLR-MG"},
-                new String[]{"BR04", "Hyderabad Banjara", "Hyderabad", "HYD-B"},
-                new String[]{"BR05", "Chennai T Nagar", "Chennai", "CHN-TN"},
-                new String[]{"BR06", "Pune FC Road", "Pune", "PUN-FC"},
-                new String[]{"BR07", "Kolkata Park Street", "Kolkata", "KOL-PS"},
-                new String[]{"BR08", "Ahmedabad CG Road", "Ahmedabad", "AMD-CG"},
-                new String[]{"BR09", "Jaipur MI Road", "Jaipur", "JAI-MI"},
-                new String[]{"BR10", "Chandigarh Sector 17", "Chandigarh", "CHD-17"});
-        for (String[] branch : branches) {
-            jdbc.update("INSERT INTO branches (branch_id, name, city, code) VALUES (?, ?, ?, ?)",
-                    (Object[]) branch);
+        for (String[] branch : CORE_BRANCHES) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM branches WHERE branch_id = ?", Integer.class, branch[0]);
+            if (exists == null || exists == 0) {
+                jdbc.update("INSERT INTO branches (branch_id, name, city, code) VALUES (?, ?, ?, ?)",
+                        (Object[]) branch);
+            }
         }
     }
 
-    private void seedStaff(String passwordHash) {
-        insertUser("LDR001", "Aarav Malhotra", "aarav.malhotra@bmb.bank", "LEADER", null, passwordHash);
-        insertUser("LDR002", "Priya Sharma", "priya.sharma@bmb.bank", "LEADER", null, passwordHash);
-        insertUser("ADM001", "Rohan Kapoor", "rohan.kapoor@bmb.bank", "ADMIN_HEAD", null, passwordHash);
-        insertUser("ADM002", "Sneha Patel", "sneha.patel@bmb.bank", "ADMIN_HEAD", null, passwordHash);
-        insertUser("ADM003", "Vikram Singh", "vikram.singh@bmb.bank", "ADMIN_HEAD", null, passwordHash);
-        insertUser("ADM004", "Ananya Reddy", "ananya.reddy@bmb.bank", "ADMIN_HEAD", null, passwordHash);
-        insertUser("ADM005", "Karan Mehta", "karan.mehta@bmb.bank", "ADMIN_HEAD", null, passwordHash);
-        insertUser("MGR001", "Neha Gupta", "neha.gupta@bmb.bank", "MANAGER", "BR01", passwordHash);
-        insertUser("MGR002", "Arjun Nair", "arjun.nair@bmb.bank", "MANAGER", "BR03", passwordHash);
-        insertUser("MGR003", "Meera Iyer", "meera.iyer@bmb.bank", "MANAGER", "BR05", passwordHash);
+    private void ensureStaff(String passwordHash) {
+        ensureUser("MGR001", "Neha Gupta", "manager@bmb.bank", "MANAGER", "BR01", passwordHash);
+        ensureUser("IT001", "Arjun Mehta", "it1@bmb.bank", "IT", "BR01", passwordHash);
+        ensureUser("IT002", "Priya Nair", "it2@bmb.bank", "IT", "BR02", passwordHash);
+        ensureUser("IT003", "Rohan Kulkarni", "it3@bmb.bank", "IT", "BR03", passwordHash);
     }
 
-    private void seedCustomers(String passwordHash) {
-        String[] firstNames = {"Amit", "Rahul", "Suresh", "Rajesh", "Vikas", "Deepak", "Sanjay", "Anil", "Manoj", "Pankaj",
-                "Sunita", "Kavita", "Pooja", "Nisha", "Ritu", "Anjali", "Divya", "Shreya", "Isha", "Tanya"};
-        String[] lastNames = {"Sharma", "Patel", "Singh", "Reddy", "Nair", "Iyer", "Gupta", "Kapoor", "Mehta", "Joshi"};
-        for (int i = 1; i <= 100; i++) {
-            String id = "CUS%03d".formatted(i);
-            String accountId = "ACC%04d".formatted(1000 + i);
-            String first = firstNames[(i - 1) % firstNames.length];
-            String last = lastNames[(i - 1) % lastNames.length];
-            String branch = "BR%02d".formatted((i - 1) % 10 + 1);
-            String status = i % 12 == 0 ? "INACTIVE" : "ACTIVE";
-            insertUser(id, first + " " + last, (first + "." + last + i + "@mail.com").toLowerCase(),
-                    "CUSTOMER", branch, passwordHash, status);
-            long balance = 5000L + ((i * 7919L) % 450000L);
+    private void ensureHundredCustomers(String passwordHash) {
+        for (int index = 1; index <= 100; index++) {
+            String customerId = String.format("CUS%03d", index);
+            String accountId = String.format("ACC%04d", 1000 + index);
+            String branchId = String.format("BR%02d", ((index - 1) / 20) + 1);
+            String email = index == 1 ? "customer@bmb.bank" : String.format("customer%03d@bmb.bank", index);
+            String name = index == 1
+                    ? "Amit Sharma"
+                    : FIRST_NAMES[(index - 1) % FIRST_NAMES.length] + " "
+                    + LAST_NAMES[((index - 1) / FIRST_NAMES.length) % LAST_NAMES.length];
+            BigDecimal initialBalance = index == 1
+                    ? new BigDecimal("12919.00")
+                    : BigDecimal.valueOf(10000L + ((index % 10L) * 500L)).setScale(2);
+
+            ensureUser(customerId, name, email, "CUSTOMER", branchId, passwordHash);
+            ensureAccount(accountId, customerId, branchId, initialBalance);
+        }
+    }
+
+    private void ensureUser(
+            String id, String name, String email, String role, String branchId, String passwordHash) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM app_users WHERE user_id = ?", Integer.class, id);
+        if (count == null || count == 0) {
+            jdbc.update("""
+                    INSERT INTO app_users (user_id, name, email, password_hash, role, branch_id, status)
+                    VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')
+                    """, id, name, email, passwordHash, role, branchId);
+        } else {
+            jdbc.update("UPDATE app_users SET status = 'ACTIVE', branch_id = ?, role = ? WHERE user_id = ?",
+                    branchId, role, id);
+        }
+    }
+
+    private void ensureAccount(String accountId, String customerId, String branchId, BigDecimal initialBalance) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM bank_accounts WHERE account_id = ?", Integer.class, accountId);
+        if (count == null || count == 0) {
             jdbc.update("""
                     INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                    VALUES (?, ?, ?, ?, ?)
-                    """, accountId, id, branch, balance, status);
+                    VALUES (?, ?, ?, ?, 'ACTIVE')
+                    """, accountId, customerId, branchId, initialBalance);
+        } else {
+            jdbc.update("UPDATE bank_accounts SET status = 'ACTIVE', branch_id = ? WHERE account_id = ?",
+                    branchId, accountId);
         }
     }
 
-    private void insertUser(String id, String name, String email, String role, String branchId, String passwordHash) {
-        insertUser(id, name, email, role, branchId, passwordHash, "ACTIVE");
-    }
-
-    private void insertUser(
-            String id, String name, String email, String role, String branchId, String passwordHash, String status) {
+    private void deactivateLegacySeededAccounts() {
         jdbc.update("""
-                INSERT INTO app_users (user_id, name, email, password_hash, role, branch_id, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, id, name, email, passwordHash, role, branchId, status);
+                UPDATE app_users SET status = 'INACTIVE'
+                WHERE user_id IN ('LDR001', 'LDR002', 'ADM001', 'ADM002', 'ADM003', 'ADM004', 'ADM005',
+                                  'MGR002', 'MGR003')
+                """);
     }
 
-    private String generatePassword() {
-        SecureRandom random = new SecureRandom();
-        StringBuilder password = new StringBuilder(24);
-        for (int i = 0; i < 24; i++) {
-            password.append(PASSWORD_CHARS[random.nextInt(PASSWORD_CHARS.length)]);
-        }
-        return password.toString();
+    private void activateExistingSimulationCustomers() {
+        jdbc.update("""
+                UPDATE app_users SET status = 'ACTIVE'
+                WHERE user_id IN ('MGR001', 'IT001', 'IT002', 'IT003')
+                   OR (role = 'CUSTOMER' AND user_id LIKE 'CUS%' AND LENGTH(user_id) = 6)
+                """);
+    }
+
+    private void resetDemoPassword(String passwordHash) {
+        jdbc.update("""
+                UPDATE app_users SET password_hash = ?
+                WHERE status = 'ACTIVE'
+                  AND (user_id IN ('MGR001', 'IT001', 'IT002', 'IT003')
+                       OR (role = 'CUSTOMER' AND user_id LIKE 'CUS%' AND LENGTH(user_id) = 6))
+                """, passwordHash);
     }
 }

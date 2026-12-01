@@ -20,6 +20,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException exception, HttpServletRequest request) {
+        log.warn("API exception path={} status={} category={} message={}",
+                request.getRequestURI(), exception.status().value(), exception.errorCategory(), exception.getMessage());
         return response(exception.status(), exception.getMessage());
     }
 
@@ -31,6 +33,7 @@ public class ApiExceptionHandler {
                 .findFirst().map(error -> error.getField() + " " + error.getDefaultMessage())
                 .orElse("Request validation failed")
                 : "Request is invalid";
+        log.warn("Validation failed path={} message={}", request.getRequestURI(), message);
         return response(HttpStatus.BAD_REQUEST, message);
     }
 

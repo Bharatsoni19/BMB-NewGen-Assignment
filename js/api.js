@@ -38,18 +38,42 @@ window.BMB_API = (function () {
     logout: () => request("/auth/logout", { method: "POST" }),
     branches: () => request("/branches"),
     submitProfile: (profile) => request("/profiles", { method: "POST", body: profile }),
-    pendingProfiles: () => request("/profiles"),
+    pendingProfiles: (status = "PENDING") => request(`/profiles?status=${encodeURIComponent(status)}`),
     decideProfile: (requestId, decision) => request(`/profiles/${encodeURIComponent(requestId)}/decision`, {
       method: "POST",
       body: { decision }
     }),
-    accounts: (limit = 20) => request(`/accounts?limit=${encodeURIComponent(limit)}`),
-    transactions: (limit = 20) => request(`/transactions?limit=${encodeURIComponent(limit)}`),
-    summary: () => request("/dashboard/summary"),
+    accounts: (limit = 100, branchId = "") => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (branchId) params.set("branchId", branchId);
+      return request(`/accounts?${params.toString()}`);
+    },
+    transactions: (limit = 100, filters = {}) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (filters.search) params.set("search", filters.search);
+      if (filters.type) params.set("type", filters.type);
+      if (filters.status) params.set("status", filters.status);
+      if (filters.scope) params.set("scope", filters.scope);
+      return request(`/transactions?${params.toString()}`);
+    },
+    summary: (scope = "") => request(scope ? `/dashboard/summary?scope=${encodeURIComponent(scope)}` : "/dashboard/summary"),
+    cashflow: (scope = "") => request(scope ? `/dashboard/cashflow?scope=${encodeURIComponent(scope)}` : "/dashboard/cashflow"),
     runTest: (testId) => request(`/tests/${encodeURIComponent(testId)}`, { method: "POST" }),
+    runAllTests: () => request("/tests/run-all", { method: "POST" }),
+    testRuns: (limit = 50) => request(`/tests/runs?limit=${encodeURIComponent(limit)}`),
     createTransaction: (transaction) => request("/transactions", {
       method: "POST",
       body: transaction
-    })
+    }),
+    coordinationOverview: () => request("/coordination/overview"),
+    runThreadsBenchmark: (txPerLevel = 2000) =>
+      request(`/simulations/threads-benchmark?txPerLevel=${encodeURIComponent(txPerLevel)}`, { method: "POST" }),
+    runBranchCoordination: (workers = 4, transactions = 500) =>
+      request(`/simulations/branch-coordination?workers=${encodeURIComponent(workers)}&transactions=${encodeURIComponent(transactions)}`,
+        { method: "POST" }),
+    runSecurityChecks: () => request("/security/checks", { method: "POST" }),
+    securityEvents: (limit = 40) => request(`/security/events?limit=${encodeURIComponent(limit)}`),
+    auditFailures: (limit = 40) => request(`/audit/failures?limit=${encodeURIComponent(limit)}`),
+    auditTrail: (limit = 40) => request(`/audit/trail?limit=${encodeURIComponent(limit)}`)
   };
 })();

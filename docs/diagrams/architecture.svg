@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0b0f"/>
+      <stop offset="100%" stop-color="#141824"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/>
+    </marker>
+  </defs>
+  <rect width="960" height="440" rx="16" fill="url(#bg)"/>
+  <text x="480" y="42" fill="#f8fafc" font-family="Inter, sans-serif" font-size="20" font-weight="700" text-anchor="middle">BMB Banking Transaction Processing Architecture (SVG)</text>
+  <text x="480" y="66" fill="#94a3b8" font-family="Inter, sans-serif" font-size="13" text-anchor="middle">1 Manager · 3 IT Sentinels · 100 Customers · 5 Coordinated Branches (BR01–BR05)</text>
+
+  <!-- Stage 1 -->
+  <rect x="40" y="110" width="150" height="110" rx="12" fill="#161922" stroke="#f97316" stroke-width="2"/>
+  <text x="115" y="138" fill="#fb923c" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">1. INPUT &amp; UI</text>
+  <text x="115" y="162" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">SVG Console / REST</text>
+  <text x="115" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">ATM · Net · Mobile · Branch</text>
+  <text x="115" y="200" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Security &amp; RateLimit</text>
+
+  <line x1="190" y1="165" x2="225" y2="165" stroke="#f97316" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 2 -->
+  <rect x="230" y="110" width="150" height="110" rx="12" fill="#161922" stroke="#3b82f6" stroke-width="2"/>
+  <text x="305" y="138" fill="#60a5fa" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">2. WORKER POOLS</text>
+  <text x="305" y="162" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">ExecutorService</text>
+  <text x="305" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">1 / 5 / 10 / 20 Threads</text>
+  <text x="305" y="200" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Bounded CompletionQueue</text>
+
+  <line x1="380" y1="165" x2="415" y2="165" stroke="#f97316" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 3 -->
+  <rect x="420" y="110" width="160" height="110" rx="12" fill="#161922" stroke="#8b5cf6" stroke-width="2"/>
+  <text x="500" y="138" fill="#a78bfa" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">3. ENGINE SERVICE</text>
+  <text x="500" y="162" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">TransactionProcessor</text>
+  <text x="500" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">SHA-256 Idempotency</text>
+  <text x="500" y="200" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Custom Exceptions + SLF4J</text>
+
+  <line x1="580" y1="165" x2="615" y2="165" stroke="#f97316" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 4 -->
+  <rect x="620" y="110" width="150" height="110" rx="12" fill="#161922" stroke="#22c55e" stroke-width="2"/>
+  <text x="695" y="138" fill="#4ade80" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">4. DATA LAYER</text>
+  <text x="695" y="162" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">JdbcTemplate + Hikari</text>
+  <text x="695" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Sorted FOR UPDATE Locks</text>
+  <text x="695" y="200" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Atomic Debit/Credit</text>
+
+  <line x1="770" y1="165" x2="800" y2="165" stroke="#f97316" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 5 -->
+  <rect x="805" y="110" width="120" height="110" rx="12" fill="#161922" stroke="#eab308" stroke-width="2"/>
+  <text x="865" y="138" fill="#facc15" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">5. MYSQL DB</text>
+  <text x="865" y="162" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">Flyway V1–V3</text>
+  <text x="865" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Double-Entry Ledger</text>
+  <text x="865" y="200" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10" text-anchor="middle">Audit + Failed Tx</text>
+
+  <!-- Cross-cutting bar -->
+  <rect x="40" y="265" width="885" height="130" rx="12" fill="#12141c" stroke="#2a2e3a" stroke-width="1.5"/>
+  <text x="64" y="295" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700">Cross-Cutting Security, Observability &amp; Governance</text>
+  <rect x="64" y="315" width="255" height="60" rx="8" fill="#1a1f2e" stroke="#3b82f6"/>
+  <text x="191" y="340" fill="#93c5fd" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Security Checks (SEC-01..08)</text>
+  <text x="191" y="360" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5" text-anchor="middle">BCrypt · SHA-256 Sessions · CSP · RateLimit</text>
+
+  <rect x="352" y="315" width="255" height="60" rx="8" fill="#1a1f2e" stroke="#8b5cf6"/>
+  <text x="479" y="340" fill="#c4b5fd" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">Structured Logging &amp; Audit</text>
+  <text x="479" y="360" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5" text-anchor="middle">Logback File + transaction_audit + failed_transactions</text>
+
+  <rect x="640" y="315" width="260" height="60" rx="8" fill="#1a1f2e" stroke="#22c55e"/>
+  <text x="770" y="340" fill="#86efac" font-family="Inter, sans-serif" font-size="12" font-weight="600" text-anchor="middle">5-Branch Coordination</text>
+  <text x="770" y="360" fill="#94a3b8" font-family="Inter, sans-serif" font-size="10.5" text-anchor="middle">BR01–BR05 · 100 Customers · 3 IT · 1 Manager</text>
+</svg>

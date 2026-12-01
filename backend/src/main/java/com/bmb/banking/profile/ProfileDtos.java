@@ -12,7 +12,7 @@ public final class ProfileDtos {
     public record Request(
             @NotBlank @Size(max = 120) String name,
             @NotBlank @Email @Size(max = 190) String email,
-            @jakarta.validation.constraints.NotBlank @Pattern(regexp = "MANAGER|ADMIN_HEAD") String requestedRole,
+            @jakarta.validation.constraints.NotBlank @Pattern(regexp = "CUSTOMER") String requestedRole,
             @NotBlank String branchId) {
     }
 
@@ -27,13 +27,16 @@ public final class ProfileDtos {
             String branchId,
             String branchName,
             String status,
-            java.time.Instant createdAt) {
+            java.time.Instant createdAt,
+            String reviewedBy,
+            java.time.Instant reviewedAt) {
     }
 
     public record DecisionResponse(
             String requestId,
             String status,
             String userId,
-            String temporaryPassword) {
+            String temporaryPassword,
+            String accountId) {
     }
 }

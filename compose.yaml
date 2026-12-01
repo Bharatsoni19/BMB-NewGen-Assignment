@@ -25,6 +25,7 @@ services:
       DB_USERNAME: ${MYSQL_USER:-bmb_app}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       BMB_BOOTSTRAP_PASSWORD: ${BMB_BOOTSTRAP_PASSWORD:-}
+      BMB_RESET_DEMO_PASSWORD: ${BMB_RESET_DEMO_PASSWORD:-false}
     ports:
       - "8080:8080"
     depends_on:

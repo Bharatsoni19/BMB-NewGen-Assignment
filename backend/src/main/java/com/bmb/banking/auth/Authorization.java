@@ -8,28 +8,52 @@ import java.util.Set;
 
 @Component
 public class Authorization {
-    private static final Set<String> ENGINE_ROLES = Set.of("LEADER", "ADMIN_HEAD", "MANAGER");
+    public static final Set<String> COORDINATED_BRANCHES = Set.of("BR01", "BR02", "BR03", "BR04", "BR05");
 
     public void requireEngine(SessionUser actor) {
-        if (actor == null || !ENGINE_ROLES.contains(actor.role())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "This account cannot access the engine console");
+        if (actor == null || !("MANAGER".equals(actor.role()) || "IT".equals(actor.role()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This account cannot access the engine console", "FORBIDDEN");
         }
     }
 
-    public void requireLeader(SessionUser actor) {
-        if (actor == null || !"LEADER".equals(actor.role())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Leader access is required");
+    public void requireDashboard(SessionUser actor) {
+        if (actor == null || !("MANAGER".equals(actor.role())
+                || "IT".equals(actor.role())
+                || "CUSTOMER".equals(actor.role()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This account cannot access the dashboard", "FORBIDDEN");
+        }
+    }
+
+    public void requireTransactionActor(SessionUser actor) {
+        if (actor == null || !("MANAGER".equals(actor.role()) || "CUSTOMER".equals(actor.role()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "IT accounts have read-only audit access and cannot post financial transactions",
+                    "FORBIDDEN");
         }
     }
 
     public void requireInvestigator(SessionUser actor) {
-        if (actor == null || !Set.of("LEADER", "ADMIN_HEAD").contains(actor.role())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Leader or Admin Head access is required");
+        if (actor == null || !("MANAGER".equals(actor.role()) || "IT".equals(actor.role()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Manager or IT access is required", "FORBIDDEN");
+        }
+    }
+
+    public void requireManager(SessionUser actor) {
+        if (actor == null || !"MANAGER".equals(actor.role())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Manager access is required", "FORBIDDEN");
         }
     }
 
     public boolean canAccessBranch(SessionUser actor, String branchId) {
-        return "LEADER".equals(actor.role()) || "ADMIN_HEAD".equals(actor.role())
-                || ("MANAGER".equals(actor.role()) && branchId != null && branchId.equals(actor.branchId()));
+        if (actor == null || branchId == null) {
+            return false;
+        }
+        if ("MANAGER".equals(actor.role())) {
+            return branchId.equals(actor.branchId()) || COORDINATED_BRANCHES.contains(branchId);
+        }
+        if ("IT".equals(actor.role())) {
+            return COORDINATED_BRANCHES.contains(branchId);
+        }
+        return false;
     }
 }

@@ -11,6 +11,6 @@ public final class AuthDtos {
             @NotBlank String password) {
     }
 
-    public record LoginResponse(String token, SessionUser user) {
+    public record LoginResponse(String token, SessionUser user, java.time.Instant expiresAt) {
     }
 }

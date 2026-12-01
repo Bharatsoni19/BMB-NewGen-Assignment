@@ -5,9 +5,10 @@ window.BMB_AUTH = (function () {
     const session = {
       token: response.token,
       ...response.user,
+      expiresAt: response.expiresAt,
       loginAt: Date.now()
     };
-    localStorage.setItem(KEY, JSON.stringify(session));
+    sessionStorage.setItem(KEY, JSON.stringify(session));
     return session;
   }
 
@@ -20,13 +21,18 @@ window.BMB_AUTH = (function () {
   }
 
   function clear() {
-    localStorage.removeItem(KEY);
+    sessionStorage.removeItem(KEY);
   }
 
   function getSession() {
     try {
-      const raw = localStorage.getItem(KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = sessionStorage.getItem(KEY);
+      const session = raw ? JSON.parse(raw) : null;
+      if (session && session.expiresAt && Date.parse(session.expiresAt) <= Date.now()) {
+        clear();
+        return null;
+      }
+      return session;
     } catch {
       clear();
       return null;
@@ -58,6 +64,16 @@ window.BMB_AUTH = (function () {
     return !!(currentPermissions && currentPermissions.approveProfiles);
   }
 
+  function canViewCoordination() {
+    const currentPermissions = permissions();
+    return !!(currentPermissions && currentPermissions.viewCoordination);
+  }
+
+  function canViewSecurity() {
+    const currentPermissions = permissions();
+    return !!(currentPermissions && currentPermissions.viewSecurity);
+  }
+
   function requireAuth(redirectTo = "index.html") {
     if (!isLoggedIn() || !canAccessDashboard()) {
       window.location.href = redirectTo;
@@ -75,6 +91,8 @@ window.BMB_AUTH = (function () {
     canAccessDashboard,
     canRunTests,
     canApproveProfiles,
+    canViewCoordination,
+    canViewSecurity,
     requireAuth
   };
 })();

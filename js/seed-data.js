@@ -1,15 +1,37 @@
 window.BMB_SEED = Object.freeze({
   roleExamples: {
-    LEADER: "LDR001",
-    ADMIN_HEAD: "ADM001",
     MANAGER: "MGR001",
+    IT: "IT001",
     CUSTOMER: "CUS001"
   },
   permissions: {
-    LEADER: { dashboard: true, runTests: true, approveProfiles: true, channels: ["ATM", "INTERNET", "MOBILE", "BRANCH", "ALL"] },
-    ADMIN_HEAD: { dashboard: true, runTests: true, approveProfiles: false, channels: ["ATM", "INTERNET", "MOBILE", "BRANCH"] },
-    MANAGER: { dashboard: true, runTests: false, approveProfiles: false, channels: ["ATM", "INTERNET", "MOBILE", "BRANCH"] },
-    CUSTOMER: { dashboard: false, runTests: false, approveProfiles: false, channels: ["INTERNET", "MOBILE"] }
+    MANAGER: {
+      dashboard: true,
+      runTests: true,
+      approveProfiles: true,
+      manageTransactions: true,
+      viewCoordination: true,
+      viewSecurity: true,
+      channels: ["ATM", "INTERNET", "MOBILE", "BRANCH"]
+    },
+    IT: {
+      dashboard: true,
+      runTests: true,
+      approveProfiles: false,
+      manageTransactions: false,
+      viewCoordination: true,
+      viewSecurity: true,
+      channels: ["ATM", "INTERNET", "MOBILE", "BRANCH"]
+    },
+    CUSTOMER: {
+      dashboard: true,
+      runTests: false,
+      approveProfiles: false,
+      manageTransactions: true,
+      viewCoordination: false,
+      viewSecurity: false,
+      channels: ["INTERNET", "MOBILE"]
+    }
   },
   testCases: [
     { id: "TC01", name: "Concurrent Withdrawal Safety", desc: "Two withdrawals compete for one account; its balance cannot become negative.", category: "Concurrency" },

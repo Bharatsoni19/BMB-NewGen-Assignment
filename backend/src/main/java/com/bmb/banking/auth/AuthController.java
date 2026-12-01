@@ -1,5 +1,6 @@
 package com.bmb.banking.auth;
 
+import com.bmb.banking.security.RateLimitFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -18,8 +19,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthDtos.LoginResponse login(@Valid @RequestBody AuthDtos.LoginRequest request) {
-        return authService.login(request);
+    public AuthDtos.LoginResponse login(
+            @Valid @RequestBody AuthDtos.LoginRequest request,
+            HttpServletRequest httpRequest) {
+        return authService.login(request, RateLimitFilter.clientIp(httpRequest));
     }
 
     @PostMapping("/logout")

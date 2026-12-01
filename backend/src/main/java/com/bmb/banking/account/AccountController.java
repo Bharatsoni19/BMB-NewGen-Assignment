@@ -1,8 +1,10 @@
 package com.bmb.banking.account;
 
+import com.bmb.banking.api.ApiException;
 import com.bmb.banking.auth.Authorization;
 import com.bmb.banking.auth.SessionUser;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,32 +28,82 @@ public class AccountController {
     @GetMapping
     public List<Account> list(
             HttpServletRequest request,
-            @RequestParam(defaultValue = "20") int limit) {
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) String branchId) {
         SessionUser actor = (SessionUser) request.getAttribute("actor");
-        authorization.requireEngine(actor);
-        int safeLimit = Math.max(1, Math.min(limit, 100));
-        if ("MANAGER".equals(actor.role())) {
+        authorization.requireDashboard(actor);
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+
+        if ("CUSTOMER".equals(actor.role())) {
             return jdbc.query("""
                     SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
                            b.code AS branch_code, a.balance, a.status
                     FROM bank_accounts a
                     JOIN app_users u ON u.user_id = a.customer_id
                     JOIN branches b ON b.branch_id = a.branch_id
-                    WHERE a.branch_id = ? AND a.account_id NOT LIKE 'TST%'
-                    WHERE a.account_id NOT LIKE 'TST%'
+                    WHERE a.customer_id = ? AND a.account_id NOT LIKE 'TST%' AND a.account_id NOT LIKE 'LOAD%'
                     ORDER BY a.account_id
                     LIMIT ?
-                    """, this::mapAccount, actor.branchId(), safeLimit);
+                    """, this::mapAccount, actor.id(), safeLimit);
         }
+
+        if ("IT".equals(actor.role()) || ("MANAGER".equals(actor.role()) && branchId != null && !branchId.isBlank())) {
+            if ("ALL".equalsIgnoreCase(branchId)) {
+                return jdbc.query("""
+                        SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
+                               b.code AS branch_code, a.balance, a.status
+                        FROM bank_accounts a
+                        JOIN app_users u ON u.user_id = a.customer_id
+                        JOIN branches b ON b.branch_id = a.branch_id
+                        WHERE a.branch_id IN ('BR01', 'BR02', 'BR03', 'BR04', 'BR05')
+                          AND a.account_id NOT LIKE 'TST%' AND a.account_id NOT LIKE 'LOAD%'
+                          AND u.status = 'ACTIVE'
+                        ORDER BY a.branch_id, a.account_id
+                        LIMIT ?
+                        """, this::mapAccount, safeLimit);
+            }
+            if (branchId != null && !branchId.isBlank()) {
+                String normalizedBranch = branchId.trim().toUpperCase();
+                if (!authorization.canAccessBranch(actor, normalizedBranch)) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "Branch outside coordination scope");
+                }
+                return jdbc.query("""
+                        SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
+                               b.code AS branch_code, a.balance, a.status
+                        FROM bank_accounts a
+                        JOIN app_users u ON u.user_id = a.customer_id
+                        JOIN branches b ON b.branch_id = a.branch_id
+                        WHERE a.branch_id = ? AND a.account_id NOT LIKE 'TST%' AND a.account_id NOT LIKE 'LOAD%'
+                          AND u.status = 'ACTIVE'
+                        ORDER BY a.account_id
+                        LIMIT ?
+                        """, this::mapAccount, normalizedBranch, safeLimit);
+            }
+            return jdbc.query("""
+                    SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
+                           b.code AS branch_code, a.balance, a.status
+                    FROM bank_accounts a
+                    JOIN app_users u ON u.user_id = a.customer_id
+                    JOIN branches b ON b.branch_id = a.branch_id
+                    WHERE a.branch_id IN ('BR01', 'BR02', 'BR03', 'BR04', 'BR05')
+                      AND a.account_id NOT LIKE 'TST%' AND a.account_id NOT LIKE 'LOAD%'
+                      AND u.status = 'ACTIVE'
+                    ORDER BY a.branch_id, a.account_id
+                    LIMIT ?
+                    """, this::mapAccount, safeLimit);
+        }
+
         return jdbc.query("""
                 SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
                        b.code AS branch_code, a.balance, a.status
                 FROM bank_accounts a
                 JOIN app_users u ON u.user_id = a.customer_id
                 JOIN branches b ON b.branch_id = a.branch_id
+                WHERE a.branch_id = ? AND a.account_id NOT LIKE 'TST%' AND a.account_id NOT LIKE 'LOAD%'
+                  AND u.status = 'ACTIVE'
                 ORDER BY a.account_id
                 LIMIT ?
-                """, this::mapAccount, safeLimit);
+                """, this::mapAccount, actor.branchId(), safeLimit);
     }
 
     private Account mapAccount(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {

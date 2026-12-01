@@ -40,4 +40,7 @@ public final class TransactionDtos {
 
     public record Summary(long total, long successful, long failed, long rejected, long throughputPerMinute) {
     }
+
+    public record Cashflow(BigDecimal deposits, BigDecimal withdrawals, BigDecimal net) {
+    }
 }

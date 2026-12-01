@@ -7,7 +7,7 @@ COPY css css
 COPY js js
 RUN mvn -f backend/pom.xml -DskipTests package
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /workspace/backend/target/banking-engine-1.0.0.jar app.jar
 EXPOSE 8080

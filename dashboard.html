@@ -10,7 +10,9 @@
 <body class="dashboard-page">
   <aside class="sidebar">
     <div class="sidebar-header">
-      <div class="logo-orb" style="width:32px;height:32px"><canvas id="sideOrb" width="32" height="32"></canvas></div>
+      <div class="logo-orb" style="width:32px;height:32px">
+        <svg id="sideOrbSvg" class="svg-orb-mini" width="32" height="32" aria-hidden="true"></svg>
+      </div>
       <span style="font-weight:800;font-size:18px">BMB</span>
     </div>
     <nav class="sidebar-nav">
@@ -22,7 +24,15 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
         Transactions
       </button>
-      <button class="nav-item" data-view="channels" id="navChannels">
+      <button class="nav-item" data-view="coordination" id="navCoordination" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-7 5M12 12l7 5"/></svg>
+        5-Branch &amp; Graphs
+      </button>
+      <button class="nav-item" data-view="security" id="navSecurity" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        Security &amp; Audit
+      </button>
+      <button class="nav-item" data-view="channels" id="navChannels" style="display:none">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
         Channels (ATM / Net)
       </button>
@@ -67,16 +77,27 @@
     <div class="dashboard-body">
       <!-- OVERVIEW VIEW -->
       <div id="view-overview">
-        <div class="quick-actions">
+        <div class="quick-actions" id="quickActionsBar">
           <button class="action-btn" data-action="deposit"><div class="action-icon" style="color:var(--success)">↓</div><span>Deposit</span></button>
           <button class="action-btn" data-action="withdraw"><div class="action-icon" style="color:var(--danger)">↑</div><span>Withdraw</span></button>
           <button class="action-btn" data-action="transfer"><div class="action-icon" style="color:var(--accent)">⇄</div><span>Transfer</span></button>
         </div>
         <div class="metrics-row">
-          <div class="metric-card"><div class="metric-label">Total Processed</div><div class="metric-value" id="metricTotal">12,847</div><div class="metric-change up">↑ live</div></div>
-          <div class="metric-card"><div class="metric-label">Successful</div><div class="metric-value" id="metricSuccess" style="color:var(--success)">12,104</div><div class="metric-change up">94.2%</div></div>
-          <div class="metric-card"><div class="metric-label">Failed / Rejected</div><div class="metric-value" id="metricFailed" style="color:var(--danger)">743</div></div>
-          <div class="metric-card"><div class="metric-label">Throughput (TPS)</div><div class="metric-value" id="metricTps">186</div></div>
+          <div class="metric-card"><div class="metric-label">Transactions</div><div class="metric-value" id="metricTotal">0</div><div class="metric-change up">Persisted</div></div>
+          <div class="metric-card"><div class="metric-label">Successful</div><div class="metric-value" id="metricSuccess" style="color:var(--success)">0</div><div class="metric-change up">0.0%</div></div>
+          <div class="metric-card"><div class="metric-label">Failed / Rejected</div><div class="metric-value" id="metricFailed" style="color:var(--danger)">0</div></div>
+          <div class="metric-card"><div class="metric-label">Last-minute throughput</div><div class="metric-value" id="metricTps">0</div></div>
+        </div>
+        <div class="panel" id="managerCashflow" style="display:none;margin-bottom:20px">
+          <div class="panel-header">
+            <h3>Branch Cashflow</h3>
+            <span style="font-size:12px;color:var(--text-dim)">Successful deposits in; withdrawals out; transfers excluded. Not a physical vault balance.</span>
+          </div>
+          <div class="metrics-row">
+            <div class="metric-card"><div class="metric-label">Deposit inflow</div><div class="metric-value" id="cashflowDeposits">₹0.00</div></div>
+            <div class="metric-card"><div class="metric-label">Withdrawal outflow</div><div class="metric-value" id="cashflowWithdrawals">₹0.00</div></div>
+            <div class="metric-card"><div class="metric-label">Net cashflow</div><div class="metric-value" id="cashflowNet">₹0.00</div></div>
+          </div>
         </div>
         <div class="dashboard-grid">
           <div class="panel">
@@ -94,7 +115,141 @@
         </div>
       </div>
 
-      <!-- CHANNELS VIEW (Managers) -->
+      <!-- 5-BRANCH COORDINATION & SVG GRAPHS VIEW (Manager & IT) -->
+      <div id="view-coordination" style="display:none">
+        <div class="metrics-row">
+          <div class="metric-card"><div class="metric-label">Coordinated Customers</div><div class="metric-value" id="coordCustomers">100</div><div class="metric-change up">20 / branch</div></div>
+          <div class="metric-card"><div class="metric-label">Active Branches</div><div class="metric-value" id="coordBranches">5</div><div class="metric-change up">BR01 – BR05</div></div>
+          <div class="metric-card"><div class="metric-label">IT Sentinels</div><div class="metric-value" id="coordIt">3</div><div class="metric-change up">IT001 – IT003</div></div>
+          <div class="metric-card"><div class="metric-label">Manager Coordinator</div><div class="metric-value" id="coordManager">1</div><div class="metric-change up">MGR001</div></div>
+        </div>
+
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-header">
+            <h3>Simulation Controls (SVG Analytics)</h3>
+            <span style="font-size:12px;color:var(--text-dim)">Runs multi-threaded database workloads and updates SVG graphs below.</span>
+          </div>
+          <div class="sim-controls">
+            <div class="sim-control-group">
+              <label for="benchTxSelect">4-Thread Benchmark (1 / 5 / 10 / 20 workers)</label>
+              <div class="sim-control-row">
+                <select id="benchTxSelect">
+                  <option value="1000">1,000 tx / thread level</option>
+                  <option value="2000" selected>2,000 tx / thread level</option>
+                  <option value="5000">5,000 tx / thread level</option>
+                  <option value="50000">50,000 tx / thread level (Assignment full load)</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="runThreadsBenchBtn">Run 4-Thread Benchmark</button>
+              </div>
+            </div>
+            <div class="sim-control-group">
+              <label for="coordWorkersSelect">5-Branch Coordination (100 Customers, 3 IT, 1 Manager)</label>
+              <div class="sim-control-row">
+                <select id="coordWorkersSelect">
+                  <option value="4" selected>4 worker threads</option>
+                  <option value="1">1 worker thread</option>
+                  <option value="5">5 worker threads</option>
+                  <option value="10">10 worker threads</option>
+                  <option value="20">20 worker threads</option>
+                </select>
+                <select id="coordTxSelect">
+                  <option value="500" selected>500 transactions</option>
+                  <option value="1000">1,000 transactions</option>
+                  <option value="2000">2,000 transactions</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="runBranchCoordBtn">Run 5-Branch Simulation</button>
+              </div>
+            </div>
+          </div>
+          <div id="coordSimSummary" style="margin-top:12px;font-size:13px;color:var(--text-muted)"></div>
+        </div>
+
+        <div class="svg-graphs-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>5-Branch Coordination Topology (SVG)</h3>
+              <span style="font-size:12px;color:var(--text-dim)">1 Manager · 3 IT · 5 Branches · 100 Customers</span>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="svgBranchTopology" viewBox="0 0 640 380" role="img" aria-label="Five Branch Coordination SVG Topology"></svg>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>4-Thread Performance (1 / 5 / 10 / 20 Workers)</h3>
+              <span style="font-size:12px;color:var(--text-dim)">Throughput (TPS) vs Elapsed Time (ms)</span>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="svgThreadsChart" viewBox="0 0 640 380" role="img" aria-label="4 Thread Benchmark SVG Graph"></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-header">
+            <h3>Branch Transaction Volume &amp; Liquidity (SVG)</h3>
+            <span style="font-size:12px;color:var(--text-dim)">Live balances and activity across BR01–BR05</span>
+          </div>
+          <div class="svg-chart-wrap">
+            <svg id="svgBranchVolumeChart" viewBox="0 0 900 280" role="img" aria-label="Branch Volume SVG Chart"></svg>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-header"><h3>Saved Thread &amp; Coordination Benchmarks</h3></div>
+          <div style="overflow-x:auto">
+            <table class="tx-table">
+              <thead><tr><th>Type</th><th>Workers</th><th>Tx Count</th><th>Success</th><th>Rejected</th><th>Elapsed</th><th>TPS</th><th>Avg DB (ms)</th></tr></thead>
+              <tbody id="benchMetricsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECURITY & AUDIT VIEW (Manager & IT) -->
+      <div id="view-security" style="display:none">
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-header">
+            <h3>Banking Engine Security Checks</h3>
+            <button type="button" class="btn btn-primary btn-sm" id="runSecurityChecksBtn">Run Security Checks</button>
+          </div>
+          <div id="securityChecksGrid" class="security-checks-grid"></div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Failed &amp; Rejected Transactions</h3></div>
+            <div style="overflow-x:auto">
+              <table class="tx-table">
+                <thead><tr><th>Txn ID</th><th>Category</th><th>Reason</th><th>Account</th><th>Time</th></tr></thead>
+                <tbody id="failedTxBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>Security Events</h3></div>
+            <div style="overflow-x:auto">
+              <table class="tx-table">
+                <thead><tr><th>Event</th><th>Actor</th><th>Outcome</th><th>Details</th><th>Time</th></tr></thead>
+                <tbody id="securityEventsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-header"><h3>Transaction Audit Trail</h3></div>
+          <div style="overflow-x:auto">
+            <table class="tx-table">
+              <thead><tr><th>Txn ID</th><th>Event</th><th>Outcome</th><th>Worker</th><th>Duration</th><th>Reason</th><th>Time</th></tr></thead>
+              <tbody id="auditTrailBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHANNELS VIEW (Managers & IT) -->
       <div id="view-channels" style="display:none">
         <div class="section-header" style="text-align:left;margin-bottom:24px">
           <h2 style="font-size:20px">Channel Access</h2>
@@ -103,24 +258,25 @@
         <div class="feature-grid" id="channelGrid"></div>
       </div>
 
-      <!-- TEST SIMULATOR (Leaders / Admin Heads only) -->
+      <!-- TEST SIMULATOR (Managers & IT) -->
       <div id="view-tests" style="display:none">
         <div class="section-header" style="text-align:left;margin-bottom:24px">
-          <h2 style="font-size:20px">Investigator Test Simulator</h2>
-          <p style="color:var(--text-muted)">Run required test cases on demand. Results are simulated against the engine invariants.</p>
+          <h2 style="font-size:20px">Transaction Test Simulator</h2>
+          <p style="color:var(--text-muted)">Run one case or the complete suite against isolated test accounts. Results are stored separately from customer transactions.</p>
+          <button class="btn btn-primary" id="runAllTestsBtn" type="button">Run All Tests</button>
         </div>
         <div id="testList" class="test-list"></div>
         <div class="panel" style="margin-top:24px">
-          <div class="panel-header"><h3>Test Run Log</h3></div>
-          <div id="testLog" style="font-family:monospace;font-size:12px;max-height:260px;overflow-y:auto;color:var(--text-muted)"></div>
+          <div class="panel-header"><h3>Saved Simulation History</h3></div>
+          <div id="testRunHistory" style="font-family:monospace;font-size:12px;max-height:320px;overflow-y:auto;color:var(--text-muted)"></div>
         </div>
       </div>
 
-      <!-- PROFILE APPROVALS (Leaders only) -->
+      <!-- CUSTOMER ID APPROVALS (Managers only) -->
       <div id="view-approvals" style="display:none">
         <div class="section-header" style="text-align:left;margin-bottom:24px">
-          <h2 style="font-size:20px">Pending Profile Requests</h2>
-          <p style="color:var(--text-muted)">New staff profiles require Leader authentication before they can access the console.</p>
+          <h2 style="font-size:20px">Customer ID Requests</h2>
+          <p style="color:var(--text-muted)">Review pending requests and see approved or rejected status history.</p>
         </div>
         <div id="approvalList"></div>
       </div>
@@ -128,7 +284,19 @@
       <!-- ACCOUNTS VIEW -->
       <div id="view-accounts" style="display:none">
         <div class="panel">
-          <div class="panel-header"><h3>Customer Accounts</h3></div>
+          <div class="panel-header">
+            <h3>Customer Accounts</h3>
+            <div id="accountBranchFilterWrap" style="display:none">
+              <select id="accountBranchFilter" class="btn btn-ghost btn-sm">
+                <option value="ALL">All 5 Branches (100 Customers)</option>
+                <option value="BR01">BR01 – Mumbai Central</option>
+                <option value="BR02">BR02 – Delhi Connaught</option>
+                <option value="BR03">BR03 – Bengaluru MG Road</option>
+                <option value="BR04">BR04 – Hyderabad Banjara</option>
+                <option value="BR05">BR05 – Chennai T Nagar</option>
+              </select>
+            </div>
+          </div>
           <div style="overflow-x:auto">
             <table class="tx-table">
               <thead><tr><th>ID</th><th>Name</th><th>Account</th><th>Branch</th><th>Balance</th><th>Status</th></tr></thead>
@@ -141,6 +309,22 @@
       <div id="view-transactions" style="display:none">
         <div class="panel">
           <div class="panel-header"><h3>Transaction History</h3></div>
+          <form id="transactionSearchForm" class="transaction-search">
+            <label for="transactionSearch">Search ID or account</label>
+            <input id="transactionSearch" type="search" maxlength="64" placeholder="Transaction ID or account ID" />
+            <label for="transactionTypeFilter">Type</label>
+            <select id="transactionTypeFilter">
+              <option value="">All types</option><option value="DEPOSIT">Deposit</option>
+              <option value="WITHDRAWAL">Withdrawal</option><option value="TRANSFER">Transfer</option>
+            </select>
+            <label for="transactionStatusFilter">Status</label>
+            <select id="transactionStatusFilter">
+              <option value="">All statuses</option><option value="SUCCESS">Success</option>
+              <option value="REJECTED">Rejected</option><option value="FAILED">Failed</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+            <button type="reset" id="clearTransactionSearch" class="btn btn-ghost btn-sm">Clear</button>
+          </form>
           <div style="overflow-x:auto">
             <table class="tx-table">
               <thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead>
@@ -161,8 +345,16 @@
           <select id="txType"><option value="TRANSFER">Transfer</option><option value="DEPOSIT">Deposit</option><option value="WITHDRAWAL">Withdrawal</option></select>
         </div>
         <div class="form-group" id="sourceGroup"><label>Source Account</label><input type="text" id="sourceAccount" value="ACC1001" /></div>
-        <div class="form-group" id="destGroup"><label>Destination Account</label><input type="text" id="destAccount" value="ACC2004" /></div>
+        <div class="form-group" id="destGroup"><label>Destination Account</label><input type="text" id="destAccount" value="ACC1021" /></div>
         <div class="form-group"><label>Amount (₹)</label><input type="number" id="amount" step="0.01" min="0.01" value="5000" required /></div>
+        <div class="form-group"><label>Channel</label>
+          <select id="txChannel">
+            <option value="BRANCH">Branch</option>
+            <option value="ATM">ATM</option>
+            <option value="INTERNET">Internet Banking</option>
+            <option value="MOBILE">Mobile Banking</option>
+          </select>
+        </div>
         <div class="form-group"><label>Transaction ID (optional)</label><input type="text" id="txnId" placeholder="Auto-generated if empty" /></div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" id="cancelModal">Cancel</button>

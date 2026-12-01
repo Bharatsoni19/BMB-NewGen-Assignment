@@ -21,6 +21,7 @@ public class BranchController {
         return jdbc.query("""
                 SELECT branch_id, name, city, code
                 FROM branches
+                WHERE branch_id IN ('BR01', 'BR02', 'BR03', 'BR04', 'BR05')
                 ORDER BY branch_id
                 """, (rs, rowNum) -> new Branch(
                 rs.getString("branch_id"),

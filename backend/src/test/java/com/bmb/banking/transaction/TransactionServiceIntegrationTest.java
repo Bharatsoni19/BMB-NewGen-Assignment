@@ -2,14 +2,14 @@ package com.bmb.banking.transaction;
 
 import com.bmb.banking.api.ApiException;
 import com.bmb.banking.auth.SessionUser;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.MediaType;
@@ -40,8 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TransactionServiceIntegrationTest {
     private static final String ACCOUNT_ONE = "ITACC001";
     private static final String ACCOUNT_TWO = "ITACC002";
-    private static final SessionUser LEADER =
-            new SessionUser("LDR001", "Aarav Malhotra", "aarav.malhotra@bmb.bank", "LEADER", null);
+    private static final SessionUser MANAGER =
+            new SessionUser("MGR001", "Neha Gupta", "manager@bmb.bank", "MANAGER", "BR01");
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -69,6 +69,7 @@ class TransactionServiceIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM failed_transactions WHERE transaction_id LIKE 'IT-%'");
         jdbc.update("DELETE FROM transaction_audit WHERE transaction_id LIKE 'IT-%'");
         jdbc.update("DELETE FROM ledger_entries WHERE transaction_id LIKE 'IT-%'");
         jdbc.update("DELETE FROM bank_transactions WHERE transaction_id LIKE 'IT-%'");
@@ -79,8 +80,8 @@ class TransactionServiceIntegrationTest {
         String id = transactionId();
         TransactionDtos.Request request = request(id, "DEPOSIT", null, ACCOUNT_ONE, "12.50");
 
-        TransactionDtos.Result first = service.execute(request, LEADER);
-        TransactionDtos.Result retry = service.execute(request, LEADER);
+        TransactionDtos.Result first = service.execute(request, MANAGER);
+        TransactionDtos.Result retry = service.execute(request, MANAGER);
 
         assertEquals("SUCCESS", first.status(), first.reason());
         assertEquals(first.transactionId(), retry.transactionId());
@@ -94,9 +95,9 @@ class TransactionServiceIntegrationTest {
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             Future<TransactionDtos.Result> first = workers.submit(
-                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "7000.00"), LEADER));
+                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "7000.00"), MANAGER));
             Future<TransactionDtos.Result> second = workers.submit(
-                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "5000.00"), LEADER));
+                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "5000.00"), MANAGER));
 
             List<TransactionDtos.Result> results = List.of(first.get(), second.get());
             String outcomes = results.stream()
@@ -115,7 +116,7 @@ class TransactionServiceIntegrationTest {
         String id = transactionId();
 
         TransactionDtos.Result result = service.execute(
-                request(id, "TRANSFER", ACCOUNT_ONE, ACCOUNT_TWO, "250.00"), LEADER);
+                request(id, "TRANSFER", ACCOUNT_ONE, ACCOUNT_TWO, "250.00"), MANAGER);
 
         assertEquals("SUCCESS", result.status(), result.reason());
         assertEquals(0, new BigDecimal("750.00").compareTo(balance(ACCOUNT_ONE)));
@@ -126,11 +127,11 @@ class TransactionServiceIntegrationTest {
     @Test
     void transactionIdCannotBeReusedForDifferentAmount() {
         String id = transactionId();
-        service.execute(request(id, "DEPOSIT", null, ACCOUNT_ONE, "100.00"), LEADER);
+        service.execute(request(id, "DEPOSIT", null, ACCOUNT_ONE, "100.00"), MANAGER);
 
         ApiException exception = org.junit.jupiter.api.Assertions.assertThrows(
                 ApiException.class,
-                () -> service.execute(request(id, "DEPOSIT", null, ACCOUNT_ONE, "101.00"), LEADER));
+                () -> service.execute(request(id, "DEPOSIT", null, ACCOUNT_ONE, "101.00"), MANAGER));
         assertEquals(org.springframework.http.HttpStatus.CONFLICT, exception.status());
         assertEquals(0, balance(ACCOUNT_ONE).compareTo(new BigDecimal("10100.00")));
     }
@@ -143,7 +144,7 @@ class TransactionServiceIntegrationTest {
         String loginJson = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"identity":"LDR001","password":"Integration-Test-Password"}
+                                {"identity":"MGR001","password":"Integration-Test-Password"}
                                 """))
                 .andExpect(status().isOk())
                 .andReturn()
@@ -171,7 +172,7 @@ class TransactionServiceIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"API Test User","email":"api-test-user@bmb.invalid",
-                                 "requestedRole":"MANAGER","branchId":"BR01"}
+                                 "requestedRole":"CUSTOMER","branchId":"BR01"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn()

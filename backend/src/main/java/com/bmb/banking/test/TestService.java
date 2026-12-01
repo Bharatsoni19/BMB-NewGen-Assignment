@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class TestService {
@@ -49,11 +51,59 @@ public class TestService {
     }
 
     public synchronized TestDtos.Result run(String id, SessionUser actor) {
+        return runCase(id, actor, null);
+    }
+
+    public synchronized TestDtos.BatchResult runAll(SessionUser actor) {
+        authorization.requireInvestigator(actor);
+        String batchId = UUID.randomUUID().toString();
+        long start = System.nanoTime();
+        List<TestDtos.Result> results = new ArrayList<>();
+        for (String id : List.of("TC01", "TC02", "TC03", "TC04", "TC05", "TC06", "TC07", "TC08", "TC09", "TC10")) {
+            results.add(runCase(id, actor, batchId));
+        }
+        int passed = (int) results.stream().filter(result -> "PASSED".equals(result.status())).count();
+        int failed = results.size() - passed;
+        TestDtos.Result summary = new TestDtos.Result(
+                "RUN_ALL",
+                failed == 0 ? "PASSED" : "FAILED",
+                passed + " passed, " + failed + " failed",
+                elapsedMillis(start),
+                batchId,
+                batchId,
+                actor.id(),
+                Instant.now());
+        persist(summary);
+        return new TestDtos.BatchResult(batchId, summary.status(), passed, failed, summary.durationMs(), results);
+    }
+
+    public List<TestDtos.Result> runs(int limit, SessionUser actor) {
+        authorization.requireInvestigator(actor);
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        return jdbc.query("""
+                SELECT test_id, status, message, duration_ms, run_id, batch_id, initiated_by, created_at
+                FROM simulation_runs
+                ORDER BY created_at DESC
+                LIMIT ?
+                """, (rs, rowNum) -> new TestDtos.Result(
+                rs.getString("test_id"),
+                rs.getString("status"),
+                rs.getString("message"),
+                rs.getLong("duration_ms"),
+                rs.getString("run_id"),
+                rs.getString("batch_id"),
+                rs.getString("initiated_by"),
+                rs.getTimestamp("created_at").toInstant()), safeLimit);
+    }
+
+    private TestDtos.Result runCase(String id, SessionUser actor, String batchId) {
         authorization.requireInvestigator(actor);
         ensureTestAccounts();
         long start = System.nanoTime();
+        String status;
+        String message;
         try {
-            String message = switch (id) {
+            message = switch (id) {
                 case "TC01" -> concurrentWithdrawals(actor);
                 case "TC02" -> idempotency(actor);
                 case "TC03" -> negativeBalance(actor);
@@ -66,16 +116,30 @@ public class TestService {
                 case "TC10" -> rollbackOnFailure();
                 default -> throw new ApiException(HttpStatus.NOT_FOUND, "Unknown test case");
             };
-            return new TestDtos.Result(id, "PASSED", message, elapsedMillis(start));
+            status = "PASSED";
         } catch (ApiException exception) {
             throw exception;
         } catch (Exception exception) {
             log.error("Banking test {} failed", id, exception);
-            return new TestDtos.Result(id, "FAILED", "Test failed: " + exception.getMessage(), elapsedMillis(start));
+            status = "FAILED";
+            message = "Test failed: " + exception.getMessage();
         } finally {
             cleanupTestTransactions();
             resetAccounts();
         }
+        TestDtos.Result result = new TestDtos.Result(
+                id, status, message, elapsedMillis(start), UUID.randomUUID().toString(), batchId, actor.id(), Instant.now());
+        persist(result);
+        return result;
+    }
+
+    private void persist(TestDtos.Result result) {
+        jdbc.update("""
+                INSERT INTO simulation_runs
+                  (run_id, batch_id, test_id, status, message, initiated_by, duration_ms, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, result.runId(), result.batchId(), result.id(), result.status(),
+                result.message(), result.initiatedBy(), result.durationMs(), result.createdAt());
     }
 
     private String concurrentWithdrawals(SessionUser actor) throws Exception {
@@ -86,8 +150,8 @@ public class TestService {
                     () -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "7000.00"));
             Future<TransactionDtos.Result> second = workers.submit(
                     () -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "5000.00"));
-            TransactionDtos.Result resultOne = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
-            TransactionDtos.Result resultTwo = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            TransactionDtos.Result resultOne = first.get(30, TimeUnit.SECONDS);
+            TransactionDtos.Result resultTwo = second.get(30, TimeUnit.SECONDS);
             long successes = List.of(resultOne, resultTwo).stream()
                     .filter(result -> "SUCCESS".equals(result.status())).count();
             BigDecimal balance = balance(ACCOUNT_ONE);
@@ -174,8 +238,8 @@ public class TestService {
                     () -> execute(actor, "TRANSFER", ACCOUNT_ONE, ACCOUNT_TWO, "100.00"));
             Future<TransactionDtos.Result> second = workers.submit(
                     () -> execute(actor, "TRANSFER", ACCOUNT_TWO, ACCOUNT_ONE, "100.00"));
-            TransactionDtos.Result resultOne = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
-            TransactionDtos.Result resultTwo = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            TransactionDtos.Result resultOne = first.get(30, TimeUnit.SECONDS);
+            TransactionDtos.Result resultTwo = second.get(30, TimeUnit.SECONDS);
             if (!"SUCCESS".equals(resultOne.status()) || !"SUCCESS".equals(resultTwo.status())
                     || balance(ACCOUNT_ONE).add(balance(ACCOUNT_TWO)).compareTo(new BigDecimal("2000.00")) != 0) {
                 throw new IllegalStateException("Opposing transfers deadlocked or changed the combined balance");
@@ -207,8 +271,11 @@ public class TestService {
                 tasks.add(() -> execute(actor, "DEPOSIT", null, ACCOUNT_ONE, "0.01"));
                 tasks.add(() -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "0.01"));
             }
-            List<Future<TransactionDtos.Result>> results = workers.invokeAll(tasks);
+            List<Future<TransactionDtos.Result>> results = workers.invokeAll(tasks, 60, TimeUnit.SECONDS);
             for (Future<TransactionDtos.Result> future : results) {
+                if (future.isCancelled()) {
+                    throw new IllegalStateException("The 5,000-transaction simulation exceeded its 60-second timeout");
+                }
                 if (!"SUCCESS".equals(future.get().status())) {
                     throw new IllegalStateException("A transaction in the batch did not succeed");
                 }
@@ -219,6 +286,9 @@ public class TestService {
             return "5,000 transactions completed on 10 workers with the expected final balance";
         } finally {
             workers.shutdownNow();
+            if (!workers.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("Simulation workers did not stop within five seconds");
+            }
         }
     }
 
@@ -309,6 +379,7 @@ public class TestService {
     }
 
     private void cleanupTestTransactions() {
+        jdbc.update("DELETE FROM failed_transactions WHERE transaction_id LIKE 'TEST-%'");
         jdbc.update("DELETE FROM transaction_audit WHERE transaction_id LIKE 'TEST-%'");
         jdbc.update("DELETE FROM ledger_entries WHERE transaction_id LIKE 'TEST-%'");
         jdbc.update("DELETE FROM bank_transactions WHERE transaction_id LIKE 'TEST-%'");

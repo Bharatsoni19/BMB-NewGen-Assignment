@@ -1,98 +1,87 @@
 # BMB Banking Transaction System
 
-BMB is a demo banking transaction engine with a plain JavaScript frontend, Java 17+ Spring Boot REST API, and MySQL database. The backend is the source of truth for users, accounts, balances, transactions, approvals, and audit records.
+BMB is a banking transaction engine with an SVG-only plain JavaScript frontend, Java 17+ Spring Boot REST API, and MySQL database. The backend is the source of truth for users, accounts, balances, transactions, approvals, security checks, and audit records.
+
+## Seeded Topology (Five Coordinated Branches)
+
+On non-production startup (`!prod`), Flyway applies `V1`–`V3` and `DevBootstrapData` ensures:
+- **5 Coordinated Branches**: `BR01` (Mumbai Central), `BR02` (Delhi Connaught), `BR03` (Bengaluru MG Road), `BR04` (Hyderabad Banjara), `BR05` (Chennai T Nagar)
+- **1 Manager Coordinator**: `MGR001` (`manager@bmb.bank`) — coordinates across `BR01`–`BR05`, approves customer ID requests, executes transactions, and runs simulations
+- **3 IT Operators**: `IT001` (`it1@bmb.bank`), `IT002` (`it2@bmb.bank`), `IT003` (`it3@bmb.bank`) — read-only engine observability, security checks (`SEC-01`–`SEC-08`), audit logs, and simulation benchmarks (blocked from mutating customer balances)
+- **100 Customers**: `CUS001`–`CUS100` (`ACC1001`–`ACC1100`, 20 customers per branch across `BR01`–`BR05`) — self-service via `INTERNET` and `MOBILE` channels
 
 ## Run locally with Docker Compose
 
 1. Install Docker Desktop with Docker Compose.
 2. Copy `.env.example` to `.env` and replace the MySQL password placeholders with strong local-only passwords.
-3. From the project root, run:
+3. From the project root, set `BMB_BOOTSTRAP_PASSWORD` in your environment and run:
 
    ```powershell
+   $env:BMB_BOOTSTRAP_PASSWORD = Read-Host 'Local demo password' -MaskInput
    docker compose --env-file .env up --build
    ```
 
 4. Open [http://localhost:8080](http://localhost:8080). The API health check is at [http://localhost:8080/api/v1/health](http://localhost:8080/api/v1/health).
-5. On the first start, the backend seeds 10 branches, 10 staff users, and 100 customer accounts. It prints a generated development password to the backend log; use it with a seeded staff ID such as `LDR001`, `ADM001`, or `MGR001`. Save it before restarting. You can instead set `BMB_BOOTSTRAP_PASSWORD` in `.env` before first startup.
 
-The database schema is applied automatically by Flyway. MySQL data is stored in the `bmb_mysql_data` Docker volume and survives container restarts. Stop the services with `docker compose down`; do not add `-v` unless you intend to delete the database.
+## Run locally without Docker (MySQL)
 
-## Run without Docker
-
-Install Java 17+ and Maven 3.9+, create a MySQL 8 database named `bmb`, and provide a database user with schema migration privileges. In PowerShell, set the connection values and run the backend from the project root:
+Install Java 17+ and Maven 3.9+, ensure MySQL 8+ (`bmb` database and `bmb_app` user) is running, and run from the project root:
 
 ```powershell
 $env:DB_URL = "jdbc:mysql://localhost:3306/bmb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
 $env:DB_USERNAME = "bmb_app"
-$env:DB_PASSWORD = "your-local-database-password"
-$env:BMB_BOOTSTRAP_PASSWORD = "your-local-development-password"
-mvn -f backend/pom.xml spring-boot:run
+$env:DB_PASSWORD = Read-Host 'MySQL bmb_app password' -MaskInput
+$env:BMB_BOOTSTRAP_PASSWORD = Read-Host 'Local demo account password' -MaskInput
+$maven = Join-Path $env:USERPROFILE 'tools\apache-maven-3.10.2\bin\mvn.cmd'
+& $maven -f backend\pom.xml spring-boot:run
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Static frontend files are packaged into the Spring Boot application, so the browser and API share an origin.
+For existing local databases where you want to align all seeded demo passwords with `BMB_BOOTSTRAP_PASSWORD` once, set `$env:BMB_RESET_DEMO_PASSWORD = 'true'` for that single start, then remove it.
 
-## Seeded development accounts
+## API Overview
 
-The seeded account IDs are `LDR001` and `LDR002` (Leaders), `ADM001`–`ADM005` (Admin Heads), `MGR001`–`MGR003` (Managers), and `CUS001`–`CUS100` (Customers). All receive the same temporary password generated at first startup, or the value supplied with `BMB_BOOTSTRAP_PASSWORD`. Passwords are BCrypt-hashed in MySQL and are never sent back by the API.
-
-Development seeding runs only when the user table is empty and is disabled by the `prod` Spring profile. These sample accounts are for local testing only; do not use them for a deployed or real banking system.
-
-## API overview
-
-All routes are under `/api/v1`. Except for health, branch listing, login, and new profile requests, routes require the bearer token returned by login.
+All routes are under `/api/v1`. Except for `/health`, `/branches`, `/auth/login`, and `POST /profiles`, routes require the bearer token returned by login.
 
 | Method | Route | Purpose |
 |---|---|---|
 | `GET` | `/health` | API and database health |
-| `GET` | `/branches` | Branch list for profile requests |
-| `POST` | `/auth/login` | Exchange account ID/email and password for a session token |
+| `GET` | `/branches` | Five coordinated branches (`BR01`–`BR05`) |
+| `POST` | `/auth/login` | Exchange ID/email and password for a SHA-256-backed bearer token |
 | `POST` | `/auth/logout` | Revoke the current session |
-| `POST` | `/profiles` | Submit a staff profile request |
-| `GET` | `/profiles` | Leader-only pending profile requests |
-| `POST` | `/profiles/{requestId}/decision` | Leader approves or rejects a request |
-| `GET` | `/accounts` | List accounts within the current role's branch scope |
-| `GET` | `/transactions` | List recent transactions |
-| `POST` | `/transactions` | Execute a deposit, withdrawal, or transfer |
-| `GET` | `/dashboard/summary` | Real transaction counts and last-minute throughput |
-| `POST` | `/tests/{testId}` | Run a database-backed investigator test (Leader/Admin Head) |
+| `POST` | `/profiles` | Submit a customer ID request |
+| `GET` | `/profiles?status=PENDING` | Manager-only customer requests (`ALL` includes history) |
+| `POST` | `/profiles/{requestId}/decision` | Manager approves or rejects a customer ID request |
+| `GET` | `/accounts?branchId=...` | Customer: own account; Manager: own branch (or `ALL`/`BR01`–`BR05`); IT: all 5 branches |
+| `GET` | `/transactions` | Search transactions within role scope (`scope=coordination` for 5-branch view) |
+| `POST` | `/transactions` | Execute `DEPOSIT`, `WITHDRAWAL`, or `TRANSFER` (`MANAGER` and `CUSTOMER` only) |
+| `GET` | `/coordination/overview` | 5-branch topology, 100-customer totals, 3 IT & 1 Manager staff, and simulation metrics |
+| `POST` | `/simulations/threads-benchmark?txPerLevel=2000` | Run 4-thread benchmark across `1 / 5 / 10 / 20` workers |
+| `POST` | `/simulations/branch-coordination?workers=4&transactions=500` | Run 5-branch, 100-customer coordination workload and verify fund conservation |
+| `POST` | `/security/checks` | Run `SEC-01`–`SEC-08` engine security & integrity checks |
+| `GET` | `/security/events`, `/audit/failures`, `/audit/trail` | Inspect security events, `failed_transactions`, and `transaction_audit` |
+| `POST` | `/tests/{testId}`, `/tests/run-all`, `GET /tests/runs` | Run and inspect `TC01`–`TC10` isolated validation cases |
 
-Example transaction body (provide a unique transaction ID to make retries safe):
+## Transaction Safety, Logging & Security
 
-```json
-{
-  "transactionId": "TXN-unique-client-id",
-  "type": "TRANSFER",
-  "sourceAccountId": "ACC1001",
-  "destinationAccountId": "ACC1002",
-  "amount": 125.50,
-  "channel": "BRANCH"
-}
+- **Deterministic Row Locking**: `SELECT ... FOR UPDATE` locks accounts in sorted `account_id` order to prevent deadlocks and lost updates, paired with `balance >= amount` atomic SQL updates and `CHECK (balance >= 0)`.
+- **Idempotency & Custom Exceptions**: `DuplicateTransactionException`, `InsufficientBalanceException`, `AccountNotFoundException`, and `InvalidTransactionException` map cleanly to consistent status codes, `transaction_audit`, and `failed_transactions`.
+- **Structured Logging**: SLF4J + Logback (`backend/src/main/resources/logback-spring.xml`) writes structured fields (`txnId`, masked `account`, `thread`, `operation`, `result`, `durationMs`, `errorCategory`) to console and rotating `logs/bmb-banking-engine.log` without logging credentials or tokens.
+- **Security Controls**: `SecurityHeadersFilter` (`CSP script-src 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`), sliding-window `RateLimitFilter` on login and profile requests, BCrypt passwords, SHA-256 session tokens, and `SEC-01`–`SEC-08` integrity verification.
+
+## SVG Diagrams, SQL Reports & Tests
+
+- Pure SVG architecture and ER diagrams are in [`docs/diagrams/architecture.svg`](docs/diagrams/architecture.svg) and [`docs/diagrams/er-diagram.svg`](docs/diagrams/er-diagram.svg). The web frontend renders all animations, topologies, and benchmark graphs using pure `<svg>` (no `<canvas>`).
+- All 5 assignment reporting queries and 3 `EXPLAIN` plans are in [`backend/src/main/resources/reports.sql`](backend/src/main/resources/reports.sql).
+
+Run the backend integration suite:
+
+```powershell
+$maven = Join-Path $env:USERPROFILE 'tools\apache-maven-3.10.2\bin\mvn.cmd'
+& $maven -f backend\pom.xml clean test
 ```
 
-Transaction statuses are `SUCCESS`, `REJECTED`, or `FAILED`. Business rejections include a reason and are audited. Repeating an identical transaction ID returns its original outcome; reusing that ID with a different request returns HTTP 409.
+Run the opt-in 50,000-transaction 4-thread load test (`1 / 5 / 10 / 20` workers):
 
-## Transaction safety
-
-- MySQL row locks serialize balance changes; transfer account locks are acquired in sorted account-ID order.
-- A transfer's balance changes, ledger entries, final status, and success audit are committed in one database transaction.
-- `DECIMAL(19,2)` balances and database constraints prohibit negative account balances.
-- Transaction IDs are unique, and a request fingerprint prevents reusing an ID for a different transaction.
-- Account and role/branch access checks are enforced by the API, not just by the browser UI.
-- Sessions use random bearer tokens; only SHA-256 token hashes are stored in the database.
-- Passwords are BCrypt-hashed. Profile approvals generate one-time temporary passwords shown only in the Leader response.
-
-## Assignment reports and tests
-
-The investigator panel executes the ten test cases against dedicated test accounts, including concurrent withdrawals, duplicate IDs, transfers, inactive accounts, opposing transfers, audit checks, a 5,000-transaction batch, and rollback verification. Test data is removed after each run.
-
-The five sample reporting queries and an `EXPLAIN` example are in [`backend/src/main/resources/reports.sql`](backend/src/main/resources/reports.sql). Run them against the MySQL database with a MySQL client.
-
-## Project layout
-
-- `index.html`, `dashboard.html`, `login.html`, `css/`, `js/` — frontend source
-- `backend/src/main/java/` — REST API, authorization, seed data, and transaction engine
-- `backend/src/main/resources/db/migration/` — Flyway-managed MySQL schema
-- `backend/src/main/resources/reports.sql` — assignment reporting queries
-- `compose.yaml` — local MySQL and application setup
-
-This repository is an educational prototype, not a production banking platform. Production deployment requires hardened authentication, TLS, secret management, operational monitoring, backup/recovery, and an independent security review.
+```powershell
+& $maven -f backend\pom.xml '-Dbmb.loadTests=true' '-Dtest=TransactionLoadIntegrationTest' clean test
+```

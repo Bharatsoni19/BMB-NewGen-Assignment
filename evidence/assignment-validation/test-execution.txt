@@ -1,0 +1,33 @@
+Assignment validation execution record
+Generated: 2026-12-01
+Application framework: Spring Boot 4.0.9
+Java runtime used: Temurin 25.0.5.1
+Build tool: Maven 3.10.2
+Database used for automated tests: isolated H2 2.4 in MySQL compatibility mode
+Production/local MySQL database was not modified by the tests.
+
+Backend full suite:
+  Command: mvn -f backend/pom.xml clean test -q
+  Exit code: 0
+  Result: 16 tests; 15 passed, 0 failed, 0 errors, 1 opt-in load test skipped.
+  Production and test sources both compiled.
+  Flyway migrations V1 and V2 validated and applied in the isolated H2 database.
+
+Opt-in load test:
+  Command: mvn -f backend/pom.xml '-Dbmb.loadTests=true' '-Dtest=TransactionLoadIntegrationTest' clean test -q
+  Exit code: 0
+  Result: 50,000 deposits passed for each worker count: 1, 5, 10, and 20 (200,000 total).
+  Failures: 0; final test-account balance: 500.00 for each run.
+  Measurements: performance-50k.csv.
+  Scope limitation: measurements use H2, not MySQL.
+
+Browser end-to-end tests:
+  Most recent prior result: Chromium 6/6 and Microsoft Edge 6/6, before the Boot 4 dependency migration.
+  Status after Boot 4 migration: not rerun.
+
+Dependency and environment checks:
+  Java CVE scanner: unavailable because its selected model could not run.
+  OSV fallback: 97 resolved Maven dependencies queried; 0 advisories returned.
+  Remediation record: evidence/assignment-validation/cve-fix-summary.md
+  Docker: unavailable; container build and MySQL integration were not run.
+  Credentials, bearer tokens, and customer data are not included in this record.

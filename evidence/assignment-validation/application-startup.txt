@@ -1,0 +1,11 @@
+Sanitized isolated test application context record
+Generated: 2026-12-01
+Application: BMB Banking Engine
+Framework: Spring Boot 4.0.9
+Runtime: Java 25.0.5.1
+Test database: H2 2.4.240 in MySQL compatibility mode
+Flyway: migrations V1 and V2 validated and applied
+Spring application context: started successfully during the backend integration suite
+HTTP listener and /api/v1/health probe: not separately revalidated after the framework upgrade
+Production MySQL database was not used or modified.
+Credential values, bearer tokens, and account data intentionally omitted.

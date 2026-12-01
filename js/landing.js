@@ -35,12 +35,28 @@
     stepRole.style.display = name === "role" ? "block" : "none";
     stepCreds.style.display = name === "creds" ? "block" : "none";
     stepNew.style.display = name === "new" ? "block" : "none";
-    title.textContent = name === "role" ? "Who are you?" : name === "creds" ? "Sign In" : "Request New Profile";
+    title.textContent = name === "role" ? "Choose a sign-in" : name === "creds" ? "Sign In" : "Request Customer ID";
   }
 
   ["openSignInBtn", "openSignInBtn2", "openSignInBtn3"].forEach(id => {
     const element = document.getElementById(id);
     if (element) element.addEventListener("click", openModal);
+  });
+  const mobileMenuButton = document.getElementById("mobileMenuBtn");
+  const navLinks = document.getElementById("primaryNavLinks");
+  mobileMenuButton.addEventListener("click", () => {
+    const isOpen = navLinks.classList.toggle("open");
+    mobileMenuButton.setAttribute("aria-expanded", String(isOpen));
+    mobileMenuButton.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+    mobileMenuButton.textContent = isOpen ? "×" : "☰";
+  });
+  navLinks.querySelectorAll("a, button").forEach(link => {
+    link.addEventListener("click", () => {
+      navLinks.classList.remove("open");
+      mobileMenuButton.setAttribute("aria-expanded", "false");
+      mobileMenuButton.setAttribute("aria-label", "Open menu");
+      mobileMenuButton.textContent = "☰";
+    });
   });
   document.getElementById("closeSignIn").addEventListener("click", closeModal);
   modal.addEventListener("click", event => {
@@ -54,7 +70,7 @@
       document.getElementById("roleHint").textContent =
         `Signing in as ${selectedRole.replace("_", " ")}`;
       document.getElementById("demoHint").textContent =
-        `Development account ID: ${sampleId}. Use the temporary password printed when the backend starts.`;
+        `Development account ID: ${sampleId}. Use the local password configured for the backend.`;
       document.getElementById("loginId").value = sampleId;
       document.getElementById("loginPass").value = "";
       showStep("creds");
@@ -128,8 +144,8 @@
     const button = document.getElementById("submitNewProfile");
     button.disabled = true;
     try {
-      await window.BMB_API.submitProfile({ name, email, requestedRole, branchId });
-      toast("Request submitted. A Leader must approve it before sign-in.", "success");
+      const result = await window.BMB_API.submitProfile({ name, email, requestedRole, branchId });
+      toast(`Request ${result.requestId} submitted with status ${result.status}. The Manager must approve it.`, "success");
       document.getElementById("npName").value = "";
       document.getElementById("npEmail").value = "";
       showStep("role");
