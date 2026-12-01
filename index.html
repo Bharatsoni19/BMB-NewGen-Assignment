@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMB – Big Money Banking | Reliable Transaction Engine</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="landing-page">
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="index.html" class="logo">
+        <div class="logo-orb">
+          <canvas id="navParticleCanvas" width="40" height="40"></canvas>
+        </div>
+        <span>BMB</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Platform</a>
+        <a href="#architecture">Solutions</a>
+        <a href="#security">Security</a>
+        <a href="#performance">Performance</a>
+        <button class="btn btn-outline" id="openSignInBtn">Sign In</button>
+        <button class="btn btn-primary" id="openSignInBtn2">Contact Us</button>
+      </div>
+      <button class="mobile-menu-btn" aria-label="Menu">☰</button>
+    </div>
+  </nav>
+
+  <!-- Hero – Newgen style -->
+  <header class="hero newgen-hero">
+    <div class="hero-gradient"></div>
+    <div class="hero-inner">
+      <div class="hero-left">
+        <h1>
+          Orchestrating Intelligent Banking and<br />
+          Financial Services Operations
+        </h1>
+        <p class="hero-sub">
+          Streamline journeys across consumer banking, commercial lending,
+          payments, and trade finance with intelligent automation.
+        </p>
+        <div class="metric-cards">
+          <div class="metric-card-ng orange">
+            <div class="metric-top">
+              <span class="metric-big">50k+</span>
+              <span class="metric-arrow">↗</span>
+            </div>
+            <div class="metric-title">Transactions Processed</div>
+            <p class="metric-desc">A high-volume multi-threaded engine that remains correct under concurrent load with complete audit trail.</p>
+          </div>
+          <div class="metric-card-ng blue">
+            <div class="metric-top">
+              <span class="metric-big">20</span>
+              <span class="metric-arrow">↗</span>
+            </div>
+            <div class="metric-title">Worker Threads</div>
+            <p class="metric-desc">One of the top concurrency-safe designs advances its commercial banking operations with BMB.</p>
+          </div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="orb-stage">
+          <div class="ring ring-1"></div>
+          <div class="ring ring-2"></div>
+          <div class="ring ring-3"></div>
+          <div class="ring ring-4"></div>
+          <div class="central-orb">
+            <canvas id="engineCanvas" width="320" height="320"></canvas>
+            <div class="orb-label">ORCHESTRATE</div>
+          </div>
+          <div class="orbit-label label-1">Deposit</div>
+          <div class="orbit-label label-2">Withdrawal</div>
+          <div class="orbit-label label-3">Transfer</div>
+          <div class="orbit-label label-4">Idempotency</div>
+          <div class="orbit-label label-5">Audit Trail</div>
+          <div class="orbit-label label-6">Concurrency</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Features -->
+  <section id="features" class="section features">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Core Capabilities</span>
+        <h2>Built for real banking workloads</h2>
+        <p>Every component is designed around consistency, idempotency, observability and performance under load.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature-card"><div class="feature-icon deposit">↓</div><h3>Deposit</h3><p>Credit a valid active account and record the full outcome with structured audit.</p></div>
+        <div class="feature-card"><div class="feature-icon withdraw">↑</div><h3>Withdrawal</h3><p>Debit only when balance is sufficient. Negative balances are impossible by design.</p></div>
+        <div class="feature-card"><div class="feature-icon transfer">⇄</div><h3>Transfer</h3><p>Atomic debit + credit across accounts with deterministic locking order to prevent deadlocks.</p></div>
+        <div class="feature-card"><div class="feature-icon lock">🔒</div><h3>Idempotency</h3><p>Unique transaction ID + DB constraint + application check. Duplicates never double-impact money.</p></div>
+        <div class="feature-card"><div class="feature-icon threads">⚡</div><h3>Concurrency</h3><p>Bounded thread pools (1 / 5 / 10 / 20 workers). Safe under simultaneous operations on the same account.</p></div>
+        <div class="feature-card"><div class="feature-icon audit">📋</div><h3>Full Audit Trail</h3><p>Every success, failure and rejection is persisted with reason, thread, duration and category.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture -->
+  <section id="architecture" class="section architecture">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">System Design</span>
+        <h2>Reference Architecture</h2>
+        <p>Clear separation of concerns from input to database commit.</p>
+      </div>
+      <div class="arch-flow">
+        <div class="arch-step"><div class="arch-num">1</div><h4>Input</h4><p>Simulator / REST API</p></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-step"><div class="arch-num">2</div><h4>Bounded Execution</h4><p>ExecutorService / Futures</p></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-step"><div class="arch-num">3</div><h4>Transaction Service</h4><p>Validation + Business Rules</p></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-step"><div class="arch-num">4</div><h4>Data Layer</h4><p>JDBC / Spring Data JPA</p></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-step"><div class="arch-num">5</div><h4>Database</h4><p>PostgreSQL / MySQL</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security -->
+  <section id="security" class="section security">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Security & Integrity</span>
+        <h2>Locked, audited, and consistent</h2>
+      </div>
+      <div class="security-grid">
+        <div class="security-card"><h3>Accurate Balances</h3><p>No lost updates, dirty outcomes or unintended negative balances.</p></div>
+        <div class="security-card"><h3>No Duplicate Impact</h3><p>Repeated transaction IDs change money only once.</p></div>
+        <div class="security-card"><h3>Complete Auditability</h3><p>Every success, failure and rejection carries a traceable reason.</p></div>
+        <div class="security-card"><h3>Role-Based Access</h3><p>Leaders, Managers and Branch staff have strictly separated privileges.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section cta-section">
+    <div class="container cta-box">
+      <h2>Ready to process transactions safely?</h2>
+      <p>Sign in with your role credentials to access the live engine console.</p>
+      <button class="btn btn-primary btn-lg" id="openSignInBtn3">Sign In to Console</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container footer-content">
+      <div class="footer-brand">
+        <div class="logo"><div class="logo-orb small"></div><span>BMB Big Money Banking</span></div>
+        <p>Reliable multi-threaded transaction engine for banks and branches.</p>
+      </div>
+      <p class="copyright">© 2026 BMB Project Frontend</p>
+    </div>
+  </footer>
+
+  <!-- ========== SIGN-IN POPUP ========== -->
+  <div class="modal-overlay" id="signInModal">
+    <div class="modal signin-modal">
+      <div class="modal-header">
+        <h3 id="signinTitle">Who are you?</h3>
+        <button class="modal-close" id="closeSignIn">&times;</button>
+      </div>
+
+      <!-- Step 1: Role choice -->
+      <div id="stepRole">
+        <p style="color:var(--text-muted);font-size:14px;margin-bottom:20px">Select your identity to continue to the secure console.</p>
+        <div class="role-grid">
+          <button class="role-card" data-role="LEADER">
+            <span class="role-icon">👑</span>
+            <strong>Leader</strong>
+            <small>Full authority • Approve profiles • Run tests</small>
+          </button>
+          <button class="role-card" data-role="ADMIN_HEAD">
+            <span class="role-icon">🛡</span>
+            <strong>Admin Head</strong>
+            <small>Engine + tests • All branches</small>
+          </button>
+          <button class="role-card" data-role="MANAGER">
+            <span class="role-icon">🏢</span>
+            <strong>Manager / Branch</strong>
+            <small>ATM • Internet • Mobile • Branch ops</small>
+          </button>
+          <button class="role-card" data-role="CUSTOMER">
+            <span class="role-icon">👤</span>
+            <strong>Customer</strong>
+            <small>Limited self-service (no engine console)</small>
+          </button>
+        </div>
+        <div style="margin-top:20px;text-align:center">
+          <button class="btn btn-ghost" id="goNewProfile">Request New Profile →</button>
+        </div>
+        <div style="margin-top:16px;font-size:12px;color:var(--text-dim);text-align:center">
+          Demo passwords are shown after selecting a role.
+        </div>
+      </div>
+
+      <!-- Step 2: Credentials -->
+      <div id="stepCreds" style="display:none">
+        <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px" id="roleHint"></p>
+        <div class="form-group">
+          <label>Email or Staff ID</label>
+          <input type="text" id="loginId" placeholder="e.g. aarav.malhotra@bmb.bank or LDR001" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPass" placeholder="••••••••" />
+        </div>
+        <div id="demoHint" style="font-size:12px;color:var(--text-dim);margin-bottom:16px;background:rgba(255,255,255,0.03);padding:10px;border-radius:8px"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="backToRole">Back</button>
+          <button type="button" class="btn btn-primary" id="doLogin">Unlock Console</button>
+        </div>
+      </div>
+
+      <!-- Step 3: New Profile Request -->
+      <div id="stepNewProfile" style="display:none">
+        <p style="color:var(--text-muted);font-size:14px;margin-bottom:16px">
+          New profiles require approval from a <strong>Leader</strong>. Submit your request below.
+        </p>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="npName" placeholder="Your full name" />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="npEmail" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label>Requested Role</label>
+          <select id="npRole">
+            <option value="MANAGER">Manager / Branch Manager</option>
+            <option value="ADMIN_HEAD">Admin Head</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Preferred Branch</label>
+          <select id="npBranch"></select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="backFromNew">Back</button>
+          <button type="button" class="btn btn-primary" id="submitNewProfile">Submit for Leader Approval</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/seed-data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/landing.js"></script>
+</body>
+</html>

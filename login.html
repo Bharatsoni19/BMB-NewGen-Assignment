@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In | BMB Big Money Banking</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <a href="index.html" class="logo">
+        <div class="logo-orb">
+          <canvas id="loginOrb" width="36" height="36"></canvas>
+        </div>
+        <span>BMB</span>
+      </a>
+      <h1>Secure Console Access</h1>
+      <p>Sign in to the transaction engine dashboard</p>
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="form-group">
+        <label for="email">Admin Email</label>
+        <input type="email" id="email" name="email" placeholder="admin@bmb.bank" required value="admin@bmb.bank" />
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required value="demo1234" />
+      </div>
+      <div class="form-options">
+        <label>
+          <input type="checkbox" checked /> Remember this device
+        </label>
+        <a href="#">Forgot password?</a>
+      </div>
+      <button type="submit" class="btn btn-primary">
+        Unlock Dashboard
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </form>
+
+    <div class="login-footer">
+      Demo credentials pre-filled. Any credentials work for this prototype.
+    </div>
+
+    <div class="secure-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      End-to-end encrypted • Session locked to this browser
+    </div>
+  </div>
+
+  <script src="js/particles.js"></script>
+  <script>
+    // Mini orb animation
+    const canvas = document.getElementById('loginOrb');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      let t = 0;
+      function draw() {
+        t += 0.03;
+        ctx.clearRect(0, 0, 36, 36);
+        const g = ctx.createRadialGradient(18, 18, 2, 18, 18, 16);
+        g.addColorStop(0, `hsl(${20 + Math.sin(t)*10}, 90%, 60%)`);
+        g.addColorStop(0.5, `hsl(${260 + Math.cos(t)*20}, 70%, 50%)`);
+        g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(18, 18, 16, 0, Math.PI * 2);
+        ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.textContent = 'Authenticating…';
+      btn.disabled = true;
+      setTimeout(() => {
+        window.location.href = 'dashboard.html';
+      }, 900);
+    });
+  </script>
+</body>
+</html>

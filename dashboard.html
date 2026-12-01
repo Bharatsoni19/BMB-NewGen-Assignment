@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engine Console | BMB</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="dashboard-page">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-orb" style="width:32px;height:32px"><canvas id="sideOrb" width="32" height="32"></canvas></div>
+      <span style="font-weight:800;font-size:18px">BMB</span>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-view="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview
+      </button>
+      <button class="nav-item" data-view="transactions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+        Transactions
+      </button>
+      <button class="nav-item" data-view="channels" id="navChannels">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        Channels (ATM / Net)
+      </button>
+      <button class="nav-item" data-view="tests" id="navTests" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        Test Simulator
+      </button>
+      <button class="nav-item" data-view="approvals" id="navApprovals" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
+        Profile Approvals
+      </button>
+      <button class="nav-item" data-view="accounts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        Accounts
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="userAvatar">AD</div>
+        <div class="user-meta">
+          <div class="user-name" id="userName">—</div>
+          <div class="user-role" id="userRole">—</div>
+        </div>
+      </div>
+      <button class="nav-item" id="signOutBtn" style="margin-top:8px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-left"><h2 id="pageTitle">Transaction Engine Overview</h2></div>
+      <div class="topbar-right">
+        <div class="live-indicator"><span class="live-dot"></span> Live</div>
+        <span style="font-size:13px;color:var(--text-dim)" id="clock"></span>
+        <button class="btn btn-primary btn-sm" id="openTransferBtn">+ New Transaction</button>
+      </div>
+    </header>
+
+    <div class="dashboard-body">
+      <!-- OVERVIEW VIEW -->
+      <div id="view-overview">
+        <div class="quick-actions">
+          <button class="action-btn" data-action="deposit"><div class="action-icon" style="color:var(--success)">↓</div><span>Deposit</span></button>
+          <button class="action-btn" data-action="withdraw"><div class="action-icon" style="color:var(--danger)">↑</div><span>Withdraw</span></button>
+          <button class="action-btn" data-action="transfer"><div class="action-icon" style="color:var(--accent)">⇄</div><span>Transfer</span></button>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-card"><div class="metric-label">Total Processed</div><div class="metric-value" id="metricTotal">12,847</div><div class="metric-change up">↑ live</div></div>
+          <div class="metric-card"><div class="metric-label">Successful</div><div class="metric-value" id="metricSuccess" style="color:var(--success)">12,104</div><div class="metric-change up">94.2%</div></div>
+          <div class="metric-card"><div class="metric-label">Failed / Rejected</div><div class="metric-value" id="metricFailed" style="color:var(--danger)">743</div></div>
+          <div class="metric-card"><div class="metric-label">Throughput (TPS)</div><div class="metric-value" id="metricTps">186</div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Recent Transactions</h3></div>
+            <div style="overflow-x:auto"><table class="tx-table"><thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody id="txTableBody"></tbody></table></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>Live Activity Feed</h3><span class="live-indicator" style="font-size:12px"><span class="live-dot"></span> Streaming</span></div>
+            <div class="live-feed" id="liveFeed"></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-header"><h3>Worker Thread Status</h3></div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap" id="workerStatus"></div>
+        </div>
+      </div>
+
+      <!-- CHANNELS VIEW (Managers) -->
+      <div id="view-channels" style="display:none">
+        <div class="section-header" style="text-align:left;margin-bottom:24px">
+          <h2 style="font-size:20px">Channel Access</h2>
+          <p style="color:var(--text-muted)">ATM • Internet Banking • Mobile • Branch operations available for your role.</p>
+        </div>
+        <div class="feature-grid" id="channelGrid"></div>
+      </div>
+
+      <!-- TEST SIMULATOR (Leaders / Admin Heads only) -->
+      <div id="view-tests" style="display:none">
+        <div class="section-header" style="text-align:left;margin-bottom:24px">
+          <h2 style="font-size:20px">Investigator Test Simulator</h2>
+          <p style="color:var(--text-muted)">Run required test cases on demand. Results are simulated against the engine invariants.</p>
+        </div>
+        <div id="testList" class="test-list"></div>
+        <div class="panel" style="margin-top:24px">
+          <div class="panel-header"><h3>Test Run Log</h3></div>
+          <div id="testLog" style="font-family:monospace;font-size:12px;max-height:260px;overflow-y:auto;color:var(--text-muted)"></div>
+        </div>
+      </div>
+
+      <!-- PROFILE APPROVALS (Leaders only) -->
+      <div id="view-approvals" style="display:none">
+        <div class="section-header" style="text-align:left;margin-bottom:24px">
+          <h2 style="font-size:20px">Pending Profile Requests</h2>
+          <p style="color:var(--text-muted)">New staff profiles require Leader authentication before they can access the console.</p>
+        </div>
+        <div id="approvalList"></div>
+      </div>
+
+      <!-- ACCOUNTS VIEW -->
+      <div id="view-accounts" style="display:none">
+        <div class="panel">
+          <div class="panel-header"><h3>Sample Customers (first 20 of 100)</h3></div>
+          <div style="overflow-x:auto">
+            <table class="tx-table">
+              <thead><tr><th>ID</th><th>Name</th><th>Account</th><th>Branch</th><th>Balance</th><th>Status</th></tr></thead>
+              <tbody id="custTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction Modal -->
+  <div class="modal-overlay" id="txModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="modalTitle">New Transfer</h3><button class="modal-close" id="closeModal">&times;</button></div>
+      <form id="txForm">
+        <div class="form-group"><label>Transaction Type</label>
+          <select id="txType"><option value="TRANSFER">Transfer</option><option value="DEPOSIT">Deposit</option><option value="WITHDRAWAL">Withdrawal</option></select>
+        </div>
+        <div class="form-group" id="sourceGroup"><label>Source Account</label><input type="text" id="sourceAccount" value="ACC1001" /></div>
+        <div class="form-group" id="destGroup"><label>Destination Account</label><input type="text" id="destAccount" value="ACC2004" /></div>
+        <div class="form-group"><label>Amount (₹)</label><input type="number" id="amount" step="0.01" min="0.01" value="5000" required /></div>
+        <div class="form-group"><label>Transaction ID (optional)</label><input type="text" id="txnId" placeholder="Auto-generated if empty" /></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancelModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Execute Securely</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/seed-data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
