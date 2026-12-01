@@ -2,6 +2,8 @@
 
 BMB is a banking transaction engine with an SVG-only plain JavaScript frontend, Java 17+ Spring Boot REST API, and MySQL database. The backend is the source of truth for users, accounts, balances, transactions, approvals, security checks, and audit records.
 
+For account IDs and sanitized from-scratch setup instructions, see [LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md).
+
 ## Seeded Topology (Five Coordinated Branches)
 
 On non-production startup (`!prod`), Flyway applies `V1`–`V3` and `DevBootstrapData` ensures:
