@@ -22,12 +22,12 @@
 
     <form id="loginForm" autocomplete="off">
       <div class="form-group">
-        <label for="email">Admin Email</label>
-        <input type="email" id="email" name="email" placeholder="admin@bmb.bank" required value="admin@bmb.bank" />
+        <label for="email">Email or Staff ID</label>
+        <input type="text" id="email" name="email" placeholder="e.g. LDR001" required />
       </div>
       <div class="form-group">
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" placeholder="••••••••" required value="demo1234" />
+        <input type="password" id="password" name="password" placeholder="••••••••" required />
       </div>
       <div class="form-options">
         <label>
@@ -42,15 +42,18 @@
     </form>
 
     <div class="login-footer">
-      Demo credentials pre-filled. Any credentials work for this prototype.
+      Use the temporary password printed by the local backend when seeded accounts are created.
     </div>
 
     <div class="secure-badge">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-      End-to-end encrypted • Session locked to this browser
+      Authenticated API session • Session token stored in this browser
     </div>
   </div>
 
+  <script src="js/seed-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/particles.js"></script>
   <script>
     // Mini orb animation
@@ -74,14 +77,28 @@
       draw();
     }
 
-    document.getElementById('loginForm').addEventListener('submit', (e) => {
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const btn = e.target.querySelector('button');
-      btn.textContent = 'Authenticating…';
+      const btn = e.target.querySelector('[type="submit"]');
+      const originalLabel = btn.textContent;
       btn.disabled = true;
-      setTimeout(() => {
+      try {
+        const response = await window.BMB_API.login(
+          document.getElementById('email').value.trim(),
+          document.getElementById('password').value
+        );
+        window.BMB_AUTH.login(response);
+        if (!window.BMB_AUTH.canAccessDashboard()) {
+          await window.BMB_AUTH.logout();
+          throw new Error('This account cannot access the engine console.');
+        }
         window.location.href = 'dashboard.html';
-      }, 900);
+      } catch (error) {
+        document.querySelector('.login-footer').textContent = error.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
     });
   </script>
 </body>

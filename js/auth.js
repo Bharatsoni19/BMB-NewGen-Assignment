@@ -1,23 +1,25 @@
-/**
- * BMB Auth + Session (frontend only)
- */
 window.BMB_AUTH = (function () {
   const KEY = "bmb_session";
 
-  function login(user) {
+  function login(response) {
     const session = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      branchId: user.branchId || null,
+      token: response.token,
+      ...response.user,
       loginAt: Date.now()
     };
     localStorage.setItem(KEY, JSON.stringify(session));
     return session;
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      await window.BMB_API.logout();
+    } finally {
+      clear();
+    }
+  }
+
+  function clear() {
     localStorage.removeItem(KEY);
   }
 
@@ -26,33 +28,34 @@ window.BMB_AUTH = (function () {
       const raw = localStorage.getItem(KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
+      clear();
       return null;
     }
   }
 
   function isLoggedIn() {
-    return !!getSession();
+    const session = getSession();
+    return !!(session && session.token);
+  }
+
+  function permissions() {
+    const session = getSession();
+    return session && window.BMB_SEED.permissions[session.role];
   }
 
   function canAccessDashboard() {
-    const s = getSession();
-    if (!s) return false;
-    const perms = window.BMB_SEED.permissions[s.role];
-    return perms && perms.dashboard === true;
+    const currentPermissions = permissions();
+    return !!(currentPermissions && currentPermissions.dashboard);
   }
 
   function canRunTests() {
-    const s = getSession();
-    if (!s) return false;
-    const perms = window.BMB_SEED.permissions[s.role];
-    return perms && perms.runTests === true;
+    const currentPermissions = permissions();
+    return !!(currentPermissions && currentPermissions.runTests);
   }
 
   function canApproveProfiles() {
-    const s = getSession();
-    if (!s) return false;
-    const perms = window.BMB_SEED.permissions[s.role];
-    return perms && perms.approveProfiles === true;
+    const currentPermissions = permissions();
+    return !!(currentPermissions && currentPermissions.approveProfiles);
   }
 
   function requireAuth(redirectTo = "index.html") {
@@ -63,5 +66,15 @@ window.BMB_AUTH = (function () {
     return true;
   }
 
-  return { login, logout, getSession, isLoggedIn, canAccessDashboard, canRunTests, canApproveProfiles, requireAuth };
+  return {
+    login,
+    logout,
+    clear,
+    getSession,
+    isLoggedIn,
+    canAccessDashboard,
+    canRunTests,
+    canApproveProfiles,
+    requireAuth
+  };
 })();

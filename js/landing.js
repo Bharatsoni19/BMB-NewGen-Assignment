@@ -1,6 +1,3 @@
-/**
- * Landing page – Sign-in popup, role selection, new profile
- */
 (function () {
   const modal = document.getElementById("signInModal");
   const stepRole = document.getElementById("stepRole");
@@ -9,19 +6,27 @@
   const title = document.getElementById("signinTitle");
   let selectedRole = null;
 
-  function toast(msg, type = "info") {
-    const c = document.getElementById("toastContainer");
-    const el = document.createElement("div");
-    el.className = `toast ${type}`;
-    el.innerHTML = `<span>${type === "success" ? "✓" : type === "error" ? "✕" : "ℹ"}</span><span>${msg}</span>`;
-    c.appendChild(el);
-    setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }, 3500);
+  function toast(message, type = "info") {
+    const container = document.getElementById("toastContainer");
+    const element = document.createElement("div");
+    const icon = document.createElement("span");
+    const text = document.createElement("span");
+    element.className = `toast ${type}`;
+    icon.textContent = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
+    text.textContent = message;
+    element.append(icon, text);
+    container.appendChild(element);
+    setTimeout(() => {
+      element.style.opacity = "0";
+      setTimeout(() => element.remove(), 300);
+    }, 3500);
   }
 
   function openModal() {
     modal.classList.add("open");
     showStep("role");
   }
+
   function closeModal() {
     modal.classList.remove("open");
   }
@@ -30,89 +35,108 @@
     stepRole.style.display = name === "role" ? "block" : "none";
     stepCreds.style.display = name === "creds" ? "block" : "none";
     stepNew.style.display = name === "new" ? "block" : "none";
-    if (name === "role") title.textContent = "Who are you?";
-    if (name === "creds") title.textContent = "Sign In";
-    if (name === "new") title.textContent = "Request New Profile";
+    title.textContent = name === "role" ? "Who are you?" : name === "creds" ? "Sign In" : "Request New Profile";
   }
 
-  // Open buttons
   ["openSignInBtn", "openSignInBtn2", "openSignInBtn3"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener("click", openModal);
+    const element = document.getElementById(id);
+    if (element) element.addEventListener("click", openModal);
   });
   document.getElementById("closeSignIn").addEventListener("click", closeModal);
-  modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+  modal.addEventListener("click", event => {
+    if (event.target === modal) closeModal();
+  });
 
-  // Role cards
   document.querySelectorAll(".role-card").forEach(card => {
     card.addEventListener("click", () => {
       selectedRole = card.dataset.role;
-      const demos = {
-        LEADER: window.BMB_SEED.leaders,
-        ADMIN_HEAD: window.BMB_SEED.adminHeads,
-        MANAGER: window.BMB_SEED.managers,
-        CUSTOMER: window.BMB_SEED.customers.slice(0, 3)
-      };
-      const list = demos[selectedRole] || [];
-      const hint = list.map(u => `${u.id} / ${u.email} → ${u.password}`).join("<br>");
-      document.getElementById("roleHint").textContent = `Signing in as ${selectedRole.replace("_", " ")}`;
-      document.getElementById("demoHint").innerHTML = `<strong>Demo accounts:</strong><br>${hint}`;
-      if (list[0]) {
-        document.getElementById("loginId").value = list[0].email;
-        document.getElementById("loginPass").value = list[0].password;
-      }
+      const sampleId = window.BMB_SEED.roleExamples[selectedRole];
+      document.getElementById("roleHint").textContent =
+        `Signing in as ${selectedRole.replace("_", " ")}`;
+      document.getElementById("demoHint").textContent =
+        `Development account ID: ${sampleId}. Use the temporary password printed when the backend starts.`;
+      document.getElementById("loginId").value = sampleId;
+      document.getElementById("loginPass").value = "";
       showStep("creds");
     });
   });
 
   document.getElementById("backToRole").addEventListener("click", () => showStep("role"));
-  document.getElementById("goNewProfile").addEventListener("click", () => {
-    // populate branches
-    const sel = document.getElementById("npBranch");
-    sel.innerHTML = window.BMB_SEED.branches.map(b => `<option value="${b.id}">${b.name} (${b.city})</option>`).join("");
-    showStep("new");
+  document.getElementById("goNewProfile").addEventListener("click", async () => {
+    const branchSelect = document.getElementById("npBranch");
+    try {
+      const branches = await window.BMB_API.branches();
+      branchSelect.replaceChildren(...branches.map(branch => {
+        const option = document.createElement("option");
+        option.value = branch.id;
+        option.textContent = `${branch.name} (${branch.city})`;
+        return option;
+      }));
+      showStep("new");
+    } catch (error) {
+      toast(error.message, "error");
+    }
   });
   document.getElementById("backFromNew").addEventListener("click", () => showStep("role"));
 
-  // Login
-  document.getElementById("doLogin").addEventListener("click", () => {
-    const id = document.getElementById("loginId").value.trim();
-    const pass = document.getElementById("loginPass").value;
-    if (!id || !pass) {
-      toast("Enter ID and password", "error");
+  async function login() {
+    const identity = document.getElementById("loginId").value.trim();
+    const password = document.getElementById("loginPass").value;
+    const button = document.getElementById("doLogin");
+    if (!identity || !password) {
+      toast("Enter your account ID and password", "error");
       return;
     }
-    const user = window.BMB_SEED.findUser(id, pass);
-    if (!user) {
-      toast("Invalid credentials", "error");
-      return;
+    button.disabled = true;
+    try {
+      const response = await window.BMB_API.login(identity, password);
+      window.BMB_AUTH.login(response);
+      const user = response.user;
+      if (user.role !== selectedRole) {
+        await window.BMB_AUTH.logout();
+        toast("Choose the role that matches this account", "error");
+        return;
+      }
+      if (!window.BMB_AUTH.canAccessDashboard()) {
+        await window.BMB_AUTH.logout();
+        toast("Customer self-service is not part of the engine console yet.", "error");
+        return;
+      }
+      toast(`Welcome, ${user.name}`, "success");
+      window.location.href = "dashboard.html";
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
     }
-    if (user.role === "CUSTOMER") {
-      toast("Customer accounts cannot access the engine console. Contact your branch.", "error");
-      return;
-    }
-    window.BMB_AUTH.login(user);
-    toast(`Welcome, ${user.name}`, "success");
-    setTimeout(() => { window.location.href = "dashboard.html"; }, 600);
+  }
+
+  document.getElementById("doLogin").addEventListener("click", login);
+  document.getElementById("loginPass").addEventListener("keydown", event => {
+    if (event.key === "Enter") login();
   });
 
-  // New profile submit
-  document.getElementById("submitNewProfile").addEventListener("click", () => {
+  document.getElementById("submitNewProfile").addEventListener("click", async () => {
     const name = document.getElementById("npName").value.trim();
     const email = document.getElementById("npEmail").value.trim();
-    const role = document.getElementById("npRole").value;
+    const requestedRole = document.getElementById("npRole").value;
     const branchId = document.getElementById("npBranch").value;
-    if (!name || !email) {
-      toast("Name and email required", "error");
+    if (!name || !email || !branchId) {
+      toast("Name, email, and branch are required", "error");
       return;
     }
-    const req = {
-      id: "REQ" + Date.now().toString().slice(-6),
-      name, email, requestedRole: role, branchId,
-      status: "PENDING", createdAt: Date.now()
-    };
-    window.BMB_SEED.addPendingProfile(req);
-    toast("Request submitted. A Leader must approve it before you can sign in.", "success");
-    showStep("role");
+    const button = document.getElementById("submitNewProfile");
+    button.disabled = true;
+    try {
+      await window.BMB_API.submitProfile({ name, email, requestedRole, branchId });
+      toast("Request submitted. A Leader must approve it before sign-in.", "success");
+      document.getElementById("npName").value = "";
+      document.getElementById("npEmail").value = "";
+      showStep("role");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
   });
 })();

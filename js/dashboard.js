@@ -1,327 +1,435 @@
-/**
- * BMB Dashboard – role-aware, channels, test simulator, approvals
- */
 (function () {
   if (!window.BMB_AUTH.requireAuth("index.html")) return;
 
   const session = window.BMB_AUTH.getSession();
-  const perms = window.BMB_SEED.permissions[session.role];
-
-  document.getElementById("userName").textContent = session.name;
-  document.getElementById("userRole").textContent = session.role.replace("_", " ");
-  document.getElementById("userAvatar").textContent = session.name.split(" ").map(n => n[0]).join("").slice(0, 2);
-
-  if (perms.runTests) document.getElementById("navTests").style.display = "flex";
-  if (perms.approveProfiles) document.getElementById("navApprovals").style.display = "flex";
-
-  document.getElementById("signOutBtn").addEventListener("click", () => {
-    window.BMB_AUTH.logout();
+  const permissions = window.BMB_SEED.permissions[session.role];
+  if (!permissions) {
+    window.BMB_AUTH.clear();
     window.location.href = "index.html";
-  });
-
-  function updateClock() {
-    document.getElementById("clock").textContent = new Date().toLocaleString("en-IN", {
-      weekday: "short", day: "numeric", month: "short",
-      hour: "2-digit", minute: "2-digit", second: "2-digit"
-    });
-  }
-  setInterval(updateClock, 1000);
-  updateClock();
-
-  function toast(msg, type = "info") {
-    const c = document.getElementById("toastContainer");
-    const el = document.createElement("div");
-    el.className = "toast " + type;
-    el.innerHTML = "<span>" + (type === "success" ? "✓" : type === "error" ? "✕" : "ℹ") + "</span><span>" + msg + "</span>";
-    c.appendChild(el);
-    setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }, 3500);
+    return;
   }
 
-  const views = ["overview", "channels", "tests", "approvals", "accounts", "transactions"];
-  function showView(name) {
-    views.forEach(v => {
-      const el = document.getElementById("view-" + v);
-      if (el) el.style.display = v === name ? "block" : "none";
+  const setText = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  };
+  setText("userName", session.name);
+  setText("userRole", session.role.replace("_", " "));
+  setText("userAvatar", session.name.split(" ").map(part => part[0]).join("").slice(0, 2));
+  if (permissions.runTests) document.getElementById("navTests").style.display = "flex";
+  if (permissions.approveProfiles) document.getElementById("navApprovals").style.display = "flex";
+
+  function toast(message, type = "info") {
+    const container = document.getElementById("toastContainer");
+    const element = document.createElement("div");
+    const icon = document.createElement("span");
+    const text = document.createElement("span");
+    element.className = `toast ${type}`;
+    icon.textContent = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
+    text.textContent = message;
+    element.append(icon, text);
+    container.appendChild(element);
+    setTimeout(() => {
+      element.style.opacity = "0";
+      setTimeout(() => element.remove(), 300);
+    }, 4000);
+  }
+
+  function formatINR(amount) {
+    return "₹" + Number(amount).toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
-    document.querySelectorAll(".nav-item[data-view]").forEach(n => {
-      n.classList.toggle("active", n.dataset.view === name);
-    });
-    const titles = {
-      overview: "Transaction Engine Overview",
-      channels: "Channel Access",
-      tests: "Investigator Test Simulator",
-      approvals: "Profile Approvals",
-      accounts: "Customer Accounts",
-      transactions: "All Transactions"
+  }
+
+  function formatTime(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN");
+  }
+
+  function addCell(row, value, className) {
+    const cell = document.createElement("td");
+    cell.textContent = value == null ? "—" : String(value);
+    if (className) cell.className = className;
+    row.appendChild(cell);
+    return cell;
+  }
+
+  function transactionAccountLabel(transaction) {
+    if (transaction.type === "TRANSFER") {
+      return `${transaction.sourceAccountId} → ${transaction.destinationAccountId}`;
+    }
+    return transaction.type === "DEPOSIT"
+      ? transaction.destinationAccountId
+      : transaction.sourceAccountId;
+  }
+
+  function renderTransactionRow(transaction) {
+    const row = document.createElement("tr");
+    addCell(row, transaction.transactionId, "transaction-id");
+    addCell(row, transaction.type);
+    addCell(row, transactionAccountLabel(transaction));
+    addCell(row, formatINR(transaction.amount), "transaction-amount");
+    const status = addCell(row, transaction.status);
+    status.innerHTML = "";
+    const badge = document.createElement("span");
+    badge.className = `status-badge ${String(transaction.status).toLowerCase()}`;
+    badge.textContent = transaction.status;
+    status.appendChild(badge);
+    addCell(row, formatTime(transaction.createdAt));
+    return row;
+  }
+
+  function renderTransactions(transactions) {
+    const recentBody = document.getElementById("txTableBody");
+    const allBody = document.getElementById("allTxTableBody");
+    const recent = transactions.slice(0, 12);
+    recentBody.replaceChildren(...recent.map(renderTransactionRow));
+    allBody.replaceChildren(...transactions.map(renderTransactionRow));
+
+    const feed = document.getElementById("liveFeed");
+    feed.replaceChildren(...recent.slice(0, 10).map(transaction => {
+      const item = document.createElement("div");
+      const icon = document.createElement("div");
+      const content = document.createElement("div");
+      const title = document.createElement("div");
+      const meta = document.createElement("div");
+      const amount = document.createElement("div");
+      item.className = "feed-item";
+      icon.className = `feed-icon ${String(transaction.status).toLowerCase()}`;
+      icon.textContent = transaction.status === "SUCCESS" ? "✓" : transaction.status === "FAILED" ? "✕" : "!";
+      content.className = "feed-content";
+      title.className = "feed-title";
+      title.textContent = `${transaction.type} · ${transaction.transactionId}`;
+      meta.className = "feed-meta";
+      meta.textContent = `${transactionAccountLabel(transaction)} · ${formatTime(transaction.createdAt)}`;
+      amount.className = "feed-amount";
+      amount.textContent = formatINR(transaction.amount);
+      content.append(title, meta);
+      item.append(icon, content, amount);
+      return item;
+    }));
+  }
+
+  async function refreshTransactions() {
+    const transactions = await window.BMB_API.transactions(50);
+    renderTransactions(transactions);
+  }
+
+  async function refreshSummary() {
+    const summary = await window.BMB_API.summary();
+    setText("metricTotal", Number(summary.total).toLocaleString("en-IN"));
+    setText("metricSuccess", Number(summary.successful).toLocaleString("en-IN"));
+    setText("metricFailed", (Number(summary.failed) + Number(summary.rejected)).toLocaleString("en-IN"));
+    setText("metricTps", Number(summary.throughputPerMinute).toLocaleString("en-IN"));
+    const successMetric = document.querySelector("#metricSuccess + .metric-change");
+    if (successMetric) {
+      const percent = summary.total ? (100 * summary.successful / summary.total).toFixed(1) : "0.0";
+      successMetric.textContent = `${percent}%`;
+    }
+  }
+
+  async function refreshOverview() {
+    const results = await Promise.allSettled([refreshTransactions(), refreshSummary()]);
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) toast(failure.reason.message, "error");
+  }
+
+  async function refreshAccounts() {
+    const accounts = await window.BMB_API.accounts(100);
+    const body = document.getElementById("custTableBody");
+    body.replaceChildren(...accounts.map(account => {
+      const row = document.createElement("tr");
+      addCell(row, account.customerId);
+      addCell(row, account.customerName);
+      addCell(row, account.accountId);
+      addCell(row, account.branchCode);
+      addCell(row, formatINR(account.balance));
+      const status = addCell(row, account.status);
+      status.innerHTML = "";
+      const badge = document.createElement("span");
+      badge.className = `status-badge ${account.status === "ACTIVE" ? "success" : "failed"}`;
+      badge.textContent = account.status;
+      status.appendChild(badge);
+      return row;
+    }));
+  }
+
+  function renderChannels() {
+    const grid = document.getElementById("channelGrid");
+    const channels = permissions.channels || [];
+    const icons = { ATM: "🏧", INTERNET: "🌐", MOBILE: "📱", BRANCH: "🏦", ALL: "⚡" };
+    const descriptions = {
+      ATM: "Cash withdrawal, balance enquiry, mini-statement",
+      INTERNET: "Transfers, deposits, and statements",
+      MOBILE: "Mobile self-service operations",
+      BRANCH: "Counter operations and teller transactions",
+      ALL: "Unrestricted access to every channel"
     };
-    document.getElementById("pageTitle").textContent = titles[name] || name;
+    grid.replaceChildren(...channels.map(channel => {
+      const card = document.createElement("div");
+      const icon = document.createElement("div");
+      const heading = document.createElement("h3");
+      const description = document.createElement("p");
+      card.className = "feature-card";
+      icon.className = "feature-icon";
+      icon.textContent = icons[channel] || "•";
+      heading.textContent = channel;
+      description.textContent = descriptions[channel] || "";
+      card.append(icon, heading, description);
+      return card;
+    }));
+  }
+
+  async function runTest(id, button) {
+    const result = document.getElementById(`result-${id}`);
+    button.disabled = true;
+    button.textContent = "Running…";
+    result.style.display = "block";
+    result.textContent = "Running against the database…";
+    try {
+      const outcome = await window.BMB_API.runTest(id);
+      result.textContent = `${outcome.status}: ${outcome.message}`;
+      result.style.color = outcome.status === "PASSED" ? "var(--success)" : "var(--danger)";
+      toast(`${id} ${outcome.status.toLowerCase()}`, outcome.status === "PASSED" ? "success" : "error");
+      await refreshOverview();
+    } catch (error) {
+      result.textContent = error.message;
+      result.style.color = "var(--danger)";
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Run Again";
+    }
+  }
+
+  function renderTests() {
+    const list = document.getElementById("testList");
+    list.replaceChildren(...window.BMB_SEED.testCases.map(testCase => {
+      const card = document.createElement("div");
+      const header = document.createElement("div");
+      const details = document.createElement("div");
+      const title = document.createElement("div");
+      const category = document.createElement("span");
+      const button = document.createElement("button");
+      const description = document.createElement("p");
+      const result = document.createElement("div");
+      card.className = "test-card";
+      card.id = `tc-${testCase.id}`;
+      header.className = "test-header";
+      title.append(document.createTextNode(`${testCase.id} · ${testCase.name} `));
+      category.className = "status-badge";
+      category.textContent = testCase.category;
+      title.appendChild(category);
+      button.className = "btn btn-primary btn-sm run-test-btn";
+      button.textContent = "Run Test";
+      button.addEventListener("click", () => runTest(testCase.id, button));
+      header.append(title, button);
+      description.textContent = testCase.desc;
+      description.style.cssText = "font-size:13px;color:var(--text-muted);margin-top:8px";
+      result.id = `result-${testCase.id}`;
+      result.style.cssText = "display:none;margin-top:10px;font-size:13px";
+      card.append(header, description, result);
+      return card;
+    }));
+  }
+
+  async function renderApprovals() {
+    const list = document.getElementById("approvalList");
+    const profiles = await window.BMB_API.pendingProfiles();
+    if (profiles.length === 0) {
+      list.textContent = "No pending profile requests.";
+      return;
+    }
+    list.replaceChildren(...profiles.map(profile => {
+      const card = document.createElement("div");
+      const details = document.createElement("div");
+      const actions = document.createElement("div");
+      const name = document.createElement("strong");
+      const meta = document.createElement("span");
+      card.className = "panel";
+      card.style.marginBottom = "12px";
+      name.textContent = profile.name;
+      details.append(name, document.createTextNode(` · ${profile.email}`));
+      meta.textContent = `Role: ${profile.requestedRole} · Branch: ${profile.branchName}`;
+      meta.style.cssText = "display:block;font-size:13px;color:var(--text-muted)";
+      details.appendChild(meta);
+      actions.style.display = "flex";
+      actions.style.gap = "8px";
+      ["APPROVE", "REJECT"].forEach(decision => {
+        const button = document.createElement("button");
+        button.className = decision === "APPROVE" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+        button.textContent = decision === "APPROVE" ? "Approve" : "Reject";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            const result = await window.BMB_API.decideProfile(profile.requestId, decision);
+            const message = result.temporaryPassword
+              ? `Approved. New user: ${result.userId}; temporary password: ${result.temporaryPassword}`
+              : "Profile request rejected.";
+            toast(message, decision === "APPROVE" ? "success" : "info");
+            await renderApprovals();
+          } catch (error) {
+            button.disabled = false;
+            toast(error.message, "error");
+          }
+        });
+        actions.appendChild(button);
+      });
+      card.append(details, actions);
+      return card;
+    }));
+  }
+
+  const viewTitles = {
+    overview: "Transaction Engine Overview",
+    channels: "Channel Access",
+    tests: "Investigator Test Simulator",
+    approvals: "Profile Approvals",
+    accounts: "Customer Accounts",
+    transactions: "Transaction History"
+  };
+  const views = Object.keys(viewTitles);
+
+  function showView(name) {
+    views.forEach(view => {
+      const element = document.getElementById(`view-${view}`);
+      if (element) element.style.display = view === name ? "block" : "none";
+    });
+    document.querySelectorAll(".nav-item[data-view]").forEach(item => {
+      item.classList.toggle("active", item.dataset.view === name);
+    });
+    setText("pageTitle", viewTitles[name] || name);
     if (name === "channels") renderChannels();
     if (name === "tests") renderTests();
-    if (name === "approvals") renderApprovals();
-    if (name === "accounts") renderCustomers();
+    if (name === "approvals") renderApprovals().catch(error => toast(error.message, "error"));
+    if (name === "accounts") refreshAccounts().catch(error => toast(error.message, "error"));
+    if (name === "transactions") refreshTransactions().catch(error => toast(error.message, "error"));
   }
 
   document.querySelectorAll(".nav-item[data-view]").forEach(item => {
     item.addEventListener("click", () => showView(item.dataset.view));
   });
-
-  function renderChannels() {
-    const grid = document.getElementById("channelGrid");
-    const channels = perms.channels || [];
-    const icons = { ATM: "🏧", INTERNET: "🌐", MOBILE: "📱", BRANCH: "🏦", ALL: "⚡" };
-    const descs = {
-      ATM: "Cash withdrawal, balance enquiry, mini-statement",
-      INTERNET: "Full internet banking – transfers, deposits, statements",
-      MOBILE: "Mobile app channel – same operations as internet banking",
-      BRANCH: "Counter operations and teller transactions",
-      ALL: "Unrestricted access to every channel"
-    };
-    grid.innerHTML = channels.map(ch =>
-      '<div class="feature-card">' +
-      '<div class="feature-icon" style="background:rgba(249,115,22,0.15);color:var(--primary);font-size:24px">' + (icons[ch] || "•") + '</div>' +
-      '<h3>' + ch + '</h3><p>' + (descs[ch] || "") + '</p>' +
-      '<button class="btn btn-outline btn-sm" style="margin-top:12px">Open ' + ch + '</button></div>'
-    ).join("");
-  }
-
-  function renderTests() {
-    const list = document.getElementById("testList");
-    list.innerHTML = window.BMB_SEED.testCases.map(tc =>
-      '<div class="test-card" id="tc-' + tc.id + '">' +
-      '<div class="test-header"><div><strong>' + tc.id + '</strong> · ' + tc.name +
-      ' <span class="status-badge" style="margin-left:8px;background:rgba(139,92,246,0.15);color:var(--accent-2)">' + tc.category + '</span></div>' +
-      '<button class="btn btn-primary btn-sm run-test-btn" data-id="' + tc.id + '">Run Test</button></div>' +
-      '<p style="font-size:13px;color:var(--text-muted);margin-top:8px">' + tc.desc + '</p>' +
-      '<div class="test-result" id="result-' + tc.id + '" style="display:none;margin-top:10px;font-size:13px"></div></div>'
-    ).join("");
-
-    list.querySelectorAll(".run-test-btn").forEach(btn => {
-      btn.addEventListener("click", () => runTest(btn.dataset.id, btn));
-    });
-  }
-
-  function logTest(msg) {
-    const log = document.getElementById("testLog");
-    const line = document.createElement("div");
-    line.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
-    log.prepend(line);
-  }
-
-  function runTest(id, btn) {
-    const tc = window.BMB_SEED.testCases.find(t => t.id === id);
-    if (!tc) return;
-    btn.disabled = true;
-    btn.textContent = "Running…";
-    logTest("Starting " + id + ": " + tc.name);
-    setTimeout(() => {
-      const passed = Math.random() > 0.08;
-      const resultEl = document.getElementById("result-" + id);
-      resultEl.style.display = "block";
-      if (passed) {
-        resultEl.innerHTML = '<span style="color:var(--success)">✓ PASSED</span> — Invariant held.';
-        logTest(id + " PASSED");
-        toast(id + " passed", "success");
-      } else {
-        resultEl.innerHTML = '<span style="color:var(--danger)">✕ FAILED</span> — Review logs.';
-        logTest(id + " FAILED");
-        toast(id + " failed", "error");
-      }
-      btn.disabled = false;
-      btn.textContent = "Run Again";
-    }, 1200 + Math.random() * 800);
-  }
-
-  function renderApprovals() {
-    const list = document.getElementById("approvalList");
-    const pending = window.BMB_SEED.getPendingProfiles().filter(p => p.status === "PENDING");
-    if (pending.length === 0) {
-      list.innerHTML = '<p style="color:var(--text-muted)">No pending profile requests.</p>';
-      return;
+  document.getElementById("signOutBtn").addEventListener("click", async () => {
+    try {
+      await window.BMB_AUTH.logout();
+    } catch (error) {
+      toast(error.message, "error");
+      window.BMB_AUTH.clear();
+    } finally {
+      window.location.href = "index.html";
     }
-    list.innerHTML = pending.map(p => {
-      const branch = window.BMB_SEED.getBranch(p.branchId);
-      return '<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">' +
-        '<div><strong>' + p.name + '</strong> · ' + p.email + '<br><span style="font-size:13px;color:var(--text-muted)">Role: ' + p.requestedRole + ' · Branch: ' + (branch ? branch.name : p.branchId) + '</span></div>' +
-        '<div style="display:flex;gap:8px">' +
-        '<button class="btn btn-primary btn-sm approve-btn" data-id="' + p.id + '">Approve</button>' +
-        '<button class="btn btn-ghost btn-sm reject-btn" data-id="' + p.id + '">Reject</button></div></div></div>';
-    }).join("");
+  });
 
-    list.querySelectorAll(".approve-btn").forEach(b => {
-      b.addEventListener("click", () => {
-        window.BMB_SEED.approveProfile(b.dataset.id);
-        toast("Profile approved.", "success");
-        renderApprovals();
-      });
-    });
-    list.querySelectorAll(".reject-btn").forEach(b => {
-      b.addEventListener("click", () => {
-        window.BMB_SEED.rejectProfile(b.dataset.id);
-        toast("Profile rejected.", "info");
-        renderApprovals();
-      });
-    });
+  function updateClock() {
+    setText("clock", new Date().toLocaleString("en-IN", {
+      weekday: "short", day: "numeric", month: "short",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    }));
   }
+  updateClock();
+  setInterval(updateClock, 1000);
+  document.getElementById("workerStatus").textContent =
+    "Transactions are processed by database-backed service workers; throughput reflects the previous minute.";
 
-  function renderCustomers() {
-    const body = document.getElementById("custTableBody");
-    body.innerHTML = window.BMB_SEED.customers.slice(0, 20).map(c => {
-      const br = window.BMB_SEED.getBranch(c.branchId);
-      return '<tr><td>' + c.id + '</td><td>' + c.name + '</td><td>' + c.accountId + '</td><td>' + (br ? br.code : c.branchId) +
-        '</td><td>₹' + c.balance.toLocaleString("en-IN") + '</td><td><span class="status-badge ' + (c.status === "ACTIVE" ? "success" : "failed") + '">' + c.status + '</span></td></tr>';
-    }).join("");
-  }
-
-  // Live simulation
-  const accounts = ["ACC1001", "ACC1002", "ACC2004", "ACC3001", "ACC4500"];
-  const types = ["DEPOSIT", "WITHDRAWAL", "TRANSFER"];
-  let total = 12847, success = 12104, failed = 743, tps = 186;
-
-  function formatINR(n) {
-    return "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  function timeAgo(ts) {
-    const s = Math.floor((Date.now() - ts) / 1000);
-    if (s < 5) return "just now";
-    if (s < 60) return s + "s ago";
-    return Math.floor(s / 60) + "m ago";
-  }
-  function randomTxn() {
-    const type = types[Math.floor(Math.random() * types.length)];
-    const status = Math.random() > 0.12 ? "success" : (Math.random() > 0.5 ? "failed" : "rejected");
-    const amount = Math.floor(Math.random() * 45000) + 500;
-    const src = accounts[Math.floor(Math.random() * accounts.length)];
-    let dest = accounts[Math.floor(Math.random() * accounts.length)];
-    while (dest === src) dest = accounts[Math.floor(Math.random() * accounts.length)];
-    return { id: "TXN" + (100000 + Math.floor(Math.random() * 900000)), type, status, amount, src, dest, ts: Date.now() };
-  }
-
-  const tableBody = document.getElementById("txTableBody");
-  const feed = document.getElementById("liveFeed");
-
-  function addToTable(txn) {
-    const tr = document.createElement("tr");
-    const acc = txn.type === "TRANSFER" ? txn.src + " → " + txn.dest : txn.src;
-    tr.innerHTML = '<td style="font-family:monospace;font-size:12px">' + txn.id + '</td><td>' + txn.type + '</td><td>' + acc +
-      '</td><td style="font-weight:600">' + formatINR(txn.amount) + '</td><td><span class="status-badge ' + txn.status + '">' + txn.status +
-      '</span></td><td style="color:var(--text-dim)">' + timeAgo(txn.ts) + '</td>';
-    tableBody.prepend(tr);
-    while (tableBody.children.length > 12) tableBody.lastChild.remove();
-  }
-  function addToFeed(txn) {
-    const icon = txn.status === "success" ? "✓" : txn.status === "failed" ? "✕" : "!";
-    const item = document.createElement("div");
-    item.className = "feed-item";
-    item.innerHTML = '<div class="feed-icon ' + txn.status + '">' + icon + '</div><div class="feed-content"><div class="feed-title">' +
-      txn.type + " • " + txn.id + '</div><div class="feed-meta">' + txn.src + (txn.type === "TRANSFER" ? " → " + txn.dest : "") +
-      " • " + timeAgo(txn.ts) + '</div></div><div class="feed-amount">' + formatINR(txn.amount) + '</div>';
-    feed.prepend(item);
-    while (feed.children.length > 15) feed.lastChild.remove();
-  }
-
-  for (let i = 0; i < 8; i++) {
-    const t = randomTxn();
-    t.ts = Date.now() - (i * 12000);
-    addToTable(t);
-    addToFeed(t);
-  }
-
-  function tick() {
-    const txn = randomTxn();
-    addToTable(txn);
-    addToFeed(txn);
-    total++;
-    if (txn.status === "success") success++; else failed++;
-    tps = 160 + Math.floor(Math.random() * 50);
-    document.getElementById("metricTotal").textContent = total.toLocaleString();
-    document.getElementById("metricSuccess").textContent = success.toLocaleString();
-    document.getElementById("metricFailed").textContent = failed.toLocaleString();
-    document.getElementById("metricTps").textContent = tps;
-  }
-  setInterval(tick, 2800 + Math.random() * 1500);
-
-  const workerBox = document.getElementById("workerStatus");
-  function renderWorkers() {
-    workerBox.innerHTML = "";
-    for (let i = 1; i <= 10; i++) {
-      const busy = Math.random() > 0.35;
-      const el = document.createElement("div");
-      el.style.cssText = "padding:10px 16px;border-radius:8px;font-size:12px;font-weight:500;background:" +
-        (busy ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)") + ";border:1px solid " +
-        (busy ? "rgba(34,197,94,0.3)" : "var(--border)") + ";color:" + (busy ? "var(--success)" : "var(--text-dim)");
-      el.textContent = "W" + i + (busy ? " • processing" : " • idle");
-      workerBox.appendChild(el);
-    }
-  }
-  renderWorkers();
-  setInterval(renderWorkers, 4000);
-
-  // Modal
   const modal = document.getElementById("txModal");
   const form = document.getElementById("txForm");
-  const txType = document.getElementById("txType");
+  const typeSelect = document.getElementById("txType");
+  const submitButton = form.querySelector('[type="submit"]');
+
+  function syncTransactionFields() {
+    const type = typeSelect.value;
+    const sourceVisible = type !== "DEPOSIT";
+    const destinationVisible = type !== "WITHDRAWAL";
+    document.getElementById("sourceGroup").style.display = sourceVisible ? "block" : "none";
+    document.getElementById("destGroup").style.display = destinationVisible ? "block" : "none";
+    document.getElementById("sourceAccount").required = sourceVisible;
+    document.getElementById("destAccount").required = destinationVisible;
+    setText("modalTitle", type === "DEPOSIT" ? "New Deposit" : type === "WITHDRAWAL" ? "New Withdrawal" : "New Transfer");
+  }
 
   function openModal(type) {
-    type = type || "TRANSFER";
-    txType.value = type;
-    document.getElementById("modalTitle").textContent = type === "DEPOSIT" ? "New Deposit" : type === "WITHDRAWAL" ? "New Withdrawal" : "New Transfer";
-    document.getElementById("sourceGroup").style.display = type === "DEPOSIT" ? "none" : "block";
-    document.getElementById("destGroup").style.display = type === "WITHDRAWAL" ? "none" : "block";
+    typeSelect.value = type || "TRANSFER";
+    syncTransactionFields();
     modal.classList.add("open");
   }
-  function closeModal() { modal.classList.remove("open"); }
-
+  function closeModal() {
+    modal.classList.remove("open");
+  }
   document.getElementById("openTransferBtn").addEventListener("click", () => openModal("TRANSFER"));
   document.getElementById("closeModal").addEventListener("click", closeModal);
   document.getElementById("cancelModal").addEventListener("click", closeModal);
-  modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
-  document.querySelectorAll(".action-btn").forEach(btn => {
-    btn.addEventListener("click", () => openModal(btn.dataset.action.toUpperCase()));
+  modal.addEventListener("click", event => {
+    if (event.target === modal) closeModal();
+  });
+  typeSelect.addEventListener("change", syncTransactionFields);
+  document.querySelectorAll(".action-btn").forEach(button => {
+    button.addEventListener("click", () => {
+      const action = button.dataset.action.toUpperCase();
+      openModal(action === "WITHDRAW" ? "WITHDRAWAL" : action);
+    });
   });
 
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const type = txType.value;
-    const amount = parseFloat(document.getElementById("amount").value);
-    const src = document.getElementById("sourceAccount").value || "ACC1001";
-    const dest = document.getElementById("destAccount").value || "ACC2004";
-    let id = document.getElementById("txnId").value.trim() || ("TXN" + Date.now().toString().slice(-8));
-    const submitBtn = form.querySelector('[type="submit"]');
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Processing…";
-    setTimeout(() => {
-      const status = Math.random() > 0.15 ? "success" : "rejected";
-      const txn = { id: id, type: type, status: status, amount: amount, src: src, dest: dest, ts: Date.now() };
-      addToTable(txn);
-      addToFeed(txn);
-      total++;
-      if (status === "success") { success++; toast(type + " of " + formatINR(amount) + " completed", "success"); }
-      else { failed++; toast(type + " rejected", "error"); }
-      document.getElementById("metricTotal").textContent = total.toLocaleString();
-      document.getElementById("metricSuccess").textContent = success.toLocaleString();
-      document.getElementById("metricFailed").textContent = failed.toLocaleString();
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Execute Securely";
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const type = typeSelect.value;
+    const transactionId = document.getElementById("txnId").value.trim()
+      || (window.crypto.randomUUID ? `TXN-${window.crypto.randomUUID()}` : `TXN-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const transaction = {
+      transactionId,
+      type,
+      sourceAccountId: type === "DEPOSIT" ? null : document.getElementById("sourceAccount").value.trim(),
+      destinationAccountId: type === "WITHDRAWAL" ? null : document.getElementById("destAccount").value.trim(),
+      amount: Number(document.getElementById("amount").value),
+      channel: "BRANCH"
+    };
+    submitButton.disabled = true;
+    submitButton.textContent = "Processing…";
+    try {
+      const result = await window.BMB_API.createTransaction(transaction);
+      if (result.status === "SUCCESS") {
+        toast(`${result.type} of ${formatINR(result.amount)} completed`, "success");
+      } else {
+        toast(`${result.status}: ${result.reason}`, "error");
+      }
+      form.reset();
       closeModal();
-    }, 1100);
+      await refreshOverview();
+      if (document.getElementById("view-accounts").style.display !== "none") {
+        await refreshAccounts();
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Execute Securely";
+      syncTransactionFields();
+    }
   });
 
   const sideOrb = document.getElementById("sideOrb");
   if (sideOrb) {
-    const ctx = sideOrb.getContext("2d");
-    let t = 0;
-    (function draw() {
-      t += 0.05;
-      ctx.clearRect(0, 0, 32, 32);
-      const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 14);
-      g.addColorStop(0, "hsl(" + (25 + Math.sin(t) * 12) + ", 95%, 60%)");
-      g.addColorStop(0.6, "hsl(270, 70%, 50%)");
-      g.addColorStop(1, "transparent");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(16, 16, 14, 0, Math.PI * 2);
-      ctx.fill();
-      requestAnimationFrame(draw);
+    const context = sideOrb.getContext("2d");
+    let time = 0;
+    (function drawOrb() {
+      time += 0.05;
+      context.clearRect(0, 0, 32, 32);
+      const gradient = context.createRadialGradient(16, 16, 1, 16, 16, 14);
+      gradient.addColorStop(0, `hsl(${25 + Math.sin(time) * 12}, 95%, 60%)`);
+      gradient.addColorStop(0.6, "hsl(270, 70%, 50%)");
+      gradient.addColorStop(1, "transparent");
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.arc(16, 16, 14, 0, Math.PI * 2);
+      context.fill();
+      requestAnimationFrame(drawOrb);
     })();
   }
+
+  renderChannels();
+  refreshOverview();
+  setInterval(() => {
+    if (document.visibilityState === "visible") refreshOverview();
+  }, 10000);
 })();

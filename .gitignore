@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+backend/target/
+*.log
+.idea/
+.vscode/
+LOCAL-RUN-INFO.txt
