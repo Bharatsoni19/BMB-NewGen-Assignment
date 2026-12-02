@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Engine Console | BMB</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="stylesheet" href="css/styles.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
@@ -115,7 +116,7 @@
         </div>
       </div>
 
-      <!-- 5-BRANCH COORDINATION & SVG GRAPHS VIEW (Manager & IT) -->
+      <!-- 5-BRANCH COORDINATION & PERFORMANCE GRAPHS VIEW (Manager & IT) -->
       <div id="view-coordination" style="display:none">
         <div class="metrics-row">
           <div class="metric-card"><div class="metric-label">Coordinated Customers</div><div class="metric-value" id="coordCustomers">100</div><div class="metric-change up">20 / branch</div></div>
@@ -126,8 +127,8 @@
 
         <div class="panel" style="margin-bottom:20px">
           <div class="panel-header">
-            <h3>Simulation Controls (SVG Analytics)</h3>
-            <span style="font-size:12px;color:var(--text-dim)">Runs multi-threaded database workloads and updates SVG graphs below.</span>
+            <h3>Simulation Controls</h3>
+            <span style="font-size:12px;color:var(--text-dim)">Runs multi-threaded database workloads and updates charts below.</span>
           </div>
           <div class="sim-controls">
             <div class="sim-control-group">
@@ -167,11 +168,11 @@
         <div class="svg-graphs-grid">
           <div class="panel">
             <div class="panel-header">
-              <h3>5-Branch Coordination Topology (SVG)</h3>
+              <h3>5-Branch Coordination Topology</h3>
               <span style="font-size:12px;color:var(--text-dim)">1 Manager · 3 IT · 5 Branches · 100 Customers</span>
             </div>
             <div class="svg-chart-wrap">
-              <svg id="svgBranchTopology" viewBox="0 0 640 380" role="img" aria-label="Five Branch Coordination SVG Topology"></svg>
+              <svg id="svgBranchTopology" viewBox="0 0 640 380" role="img" aria-label="Five Branch Coordination Topology"></svg>
             </div>
           </div>
 
@@ -181,18 +182,18 @@
               <span style="font-size:12px;color:var(--text-dim)">Throughput (TPS) vs Elapsed Time (ms)</span>
             </div>
             <div class="svg-chart-wrap">
-              <svg id="svgThreadsChart" viewBox="0 0 640 380" role="img" aria-label="4 Thread Benchmark SVG Graph"></svg>
+              <svg id="svgThreadsChart" viewBox="0 0 640 380" role="img" aria-label="4 Thread Benchmark Graph"></svg>
             </div>
           </div>
         </div>
 
         <div class="panel" style="margin-top:20px">
           <div class="panel-header">
-            <h3>Branch Transaction Volume &amp; Liquidity (SVG)</h3>
+            <h3>Branch Transaction Volume &amp; Liquidity</h3>
             <span style="font-size:12px;color:var(--text-dim)">Live balances and activity across BR01–BR05</span>
           </div>
           <div class="svg-chart-wrap">
-            <svg id="svgBranchVolumeChart" viewBox="0 0 900 280" role="img" aria-label="Branch Volume SVG Chart"></svg>
+            <svg id="svgBranchVolumeChart" viewBox="0 0 900 280" role="img" aria-label="Branch Volume Chart"></svg>
           </div>
         </div>
 
@@ -363,6 +364,11 @@
       </form>
     </div>
   </div>
+
+  <footer class="dashboard-footer" aria-label="Application footer">
+    <span>BMB Banking Engine</span>
+    <span>Secure session · 30-minute inactivity limit</span>
+  </footer>
 
   <div class="toast-container" id="toastContainer"></div>
 

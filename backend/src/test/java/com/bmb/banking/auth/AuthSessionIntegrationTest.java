@@ -85,4 +85,5 @@ class AuthSessionIntegrationTest {
         mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized());
     }
+
 }

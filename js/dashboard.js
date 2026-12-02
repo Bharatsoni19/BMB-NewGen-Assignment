@@ -803,7 +803,7 @@
 
   const viewTitles = {
     overview: "Transaction Engine Overview",
-    coordination: "5-Branch Coordination & SVG Graphs",
+    coordination: "5-Branch Coordination & Performance",
     security: "Banking Security Checks & Audit Trail",
     channels: "Channel Access",
     tests: "Transaction Test Simulator",

@@ -109,7 +109,6 @@ class ProfileApprovalIntegrationTest {
         JsonNode result = objectMapper.readTree(decision);
         createdUserId = result.path("userId").asText();
         createdAccountId = result.path("accountId").asText();
-        String temporaryPassword = result.path("temporaryPassword").asText();
         assertEquals("APPROVED", jdbc.queryForObject(
                 "SELECT status FROM profile_requests WHERE request_id = ?", String.class, requestId));
         assertEquals(1, jdbc.queryForObject(
@@ -123,6 +122,7 @@ class ProfileApprovalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.requestId == '" + requestId + "')]").exists());
 
+        String temporaryPassword = result.path("temporaryPassword").asText();
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
