@@ -40,7 +40,7 @@ test("dashboard remains within desktop, tablet, and phone widths", async ({ page
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     const layout = await page.evaluate(() => {
-      const bounds = [".sidebar", ".main-content", ".topbar", ".topbar-right", ".dashboard-body"]
+      const bounds = [".sidebar", ".main-content", ".topbar", ".topbar-right", ".dashboard-body", ".dashboard-footer"]
         .map(selector => ({
           selector,
           right: document.querySelector(selector).getBoundingClientRect().right
@@ -48,11 +48,13 @@ test("dashboard remains within desktop, tablet, and phone widths", async ({ page
       return {
         viewportWidth: window.innerWidth,
         pageWidth: document.documentElement.scrollWidth,
+        footerInMainContent: document.querySelector(".dashboard-footer").parentElement === document.querySelector(".main-content"),
         overflowing: bounds.filter(element => element.right > window.innerWidth + 1)
       };
     });
 
     expect(layout.pageWidth, `page overflow at ${viewport.width}px`).toBeLessThanOrEqual(layout.viewportWidth);
+    expect(layout.footerInMainContent, "dashboard footer should follow the dashboard content").toBe(true);
     expect(layout.overflowing, `dashboard elements overflow at ${viewport.width}px`).toEqual([]);
   }
 });
