@@ -1,6 +1,6 @@
 # BMB Banking Transaction System
 
-BMB is a banking transaction engine with an SVG-only plain JavaScript frontend, Java 17+ Spring Boot REST API, and MySQL database. The backend is the source of truth for users, accounts, balances, transactions, approvals, security checks, and audit records.
+BMB is a banking transaction engine with JavaScript frontend, Java 17+ Spring Boot REST API, and MySQL database. The backend is the source of truth for users, accounts, balances, transactions, approvals, security checks, and audit records.
 
 For account IDs and sanitized from-scratch setup instructions, see [LOCAL-DEVELOPMENT.md](./LOCAL-DEVELOPMENT.md).
 For a beginner-friendly explanation of the repository, packages, data model, and request flows, see [docs/PROJECT-GUIDE.md](./docs/PROJECT-GUIDE.md).
