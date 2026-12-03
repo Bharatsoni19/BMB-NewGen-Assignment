@@ -31,6 +31,7 @@ import java.util.UUID;
 @Service
 public class TransactionProcessor {
     private static final Logger log = LoggerFactory.getLogger(TransactionProcessor.class);
+    private static final BigDecimal MINIMUM_BALANCE = new BigDecimal("5000.00");
     private static final Set<String> CUSTOMER_CHANNELS = Set.of("INTERNET", "MOBILE");
     private static final Set<String> ALL_CHANNELS = Set.of("ATM", "INTERNET", "MOBILE", "BRANCH");
 
@@ -102,10 +103,15 @@ public class TransactionProcessor {
 
     public TransactionDtos.Result findResult(String transactionId) {
         List<TransactionDtos.Result> rows = jdbc.query("""
-                SELECT transaction_id, transaction_type, source_account_id, destination_account_id,
-                       amount, status, failure_reason, initiated_by, worker_name, duration_ms,
-                       created_at, completed_at
-                FROM bank_transactions WHERE transaction_id = ?
+                SELECT t.transaction_id, t.transaction_type, t.source_account_id, t.destination_account_id,
+                       u.name AS receiver_name, b.code AS receiver_branch_code,
+                       t.amount, t.status, t.failure_reason, t.initiated_by, t.worker_name, t.duration_ms,
+                       t.created_at, t.completed_at
+                FROM bank_transactions t
+                LEFT JOIN bank_accounts a ON a.account_id = t.destination_account_id
+                LEFT JOIN app_users u ON u.user_id = a.customer_id
+                LEFT JOIN branches b ON b.branch_id = a.branch_id
+                WHERE t.transaction_id = ?
                 """, TransactionProcessor::mapResult,
                 transactionId);
         return rows.isEmpty() ? null : rows.get(0);
@@ -124,6 +130,8 @@ public class TransactionProcessor {
                 rs.getString("transaction_type"),
                 rs.getString("source_account_id"),
                 rs.getString("destination_account_id"),
+                rs.getString("receiver_name"),
+                rs.getString("receiver_branch_code"),
                 rs.getBigDecimal("amount"),
                 rs.getString("status"),
                 rs.getString("failure_reason"),
@@ -162,9 +170,19 @@ public class TransactionProcessor {
             throw new AccountNotFoundException("Destination account was not found");
         }
         for (AccountRow account : accounts.values()) {
-            if (!"ACTIVE".equals(account.status())) {
+            if ("BLOCKED".equals(account.status()) || "INACTIVE".equals(account.status())) {
                 throw new InvalidTransactionException(
-                        "Account " + account.accountId() + " is inactive", "INACTIVE_ACCOUNT");
+                        "Account " + account.accountId() + " is blocked", "INACTIVE_ACCOUNT");
+            }
+            if (account.transactionsBlocked()) {
+                throw new InvalidTransactionException(
+                        "Transactions are blocked for account " + account.accountId(), "TRANSACTIONS_BLOCKED");
+            }
+            if ("RECEIVE_ONLY".equals(account.status())
+                    && (!"DEPOSIT".equals(type) || !account.accountId().equals(destinationId))) {
+                throw new InvalidTransactionException(
+                        "Account " + account.accountId() + " is temporarily open for deposits only",
+                        "RECEIVE_ONLY_ACCOUNT");
             }
             if ("MANAGER".equals(actor.role()) && !authorization.canAccessBranch(actor, account.branchId())) {
                 throw new InvalidTransactionException(
@@ -183,9 +201,15 @@ public class TransactionProcessor {
                         "Customers may only deposit into their own account", "OWNERSHIP_VIOLATION");
             }
         }
-        if (source != null && source.balance().compareTo(amount) < 0
-                && ("WITHDRAWAL".equals(type) || "TRANSFER".equals(type))) {
-            throw new InsufficientBalanceException("Insufficient funds");
+        if (source != null && ("WITHDRAWAL".equals(type) || "TRANSFER".equals(type))) {
+            if (source.balance().compareTo(amount) < 0) {
+                throw new InsufficientBalanceException("Insufficient funds");
+            }
+            if (source.balance().subtract(amount).compareTo(MINIMUM_BALANCE) <= 0) {
+                throw new InvalidTransactionException(
+                        "The balance must remain above ₹5,000; this account can only receive deposits",
+                        "MINIMUM_BALANCE");
+            }
         }
     }
 
@@ -200,14 +224,15 @@ public class TransactionProcessor {
             log.debug("Acquiring row lock FOR UPDATE on account={}",
                     TransactionFailureRecorder.maskAccount(accountId));
             List<AccountRow> matches = jdbc.query("""
-                    SELECT account_id, customer_id, branch_id, balance, status
+                    SELECT account_id, customer_id, branch_id, balance, status, transactions_blocked
                     FROM bank_accounts WHERE account_id = ? FOR UPDATE
                     """, (rs, rowNum) -> new AccountRow(
                     rs.getString("account_id"),
                     rs.getString("customer_id"),
                     rs.getString("branch_id"),
                     rs.getBigDecimal("balance"),
-                    rs.getString("status")), accountId);
+                    rs.getString("status"),
+                    rs.getBoolean("transactions_blocked")), accountId);
             if (!matches.isEmpty()) rows.put(accountId, matches.get(0));
         }
         return rows;
@@ -217,17 +242,22 @@ public class TransactionProcessor {
         if ("DEPOSIT".equals(type)) {
             jdbc.update("UPDATE bank_accounts SET balance = balance + ? WHERE account_id = ?",
                     amount, destination.accountId());
+            if ("RECEIVE_ONLY".equals(destination.status())
+                    && destination.balance().add(amount).compareTo(MINIMUM_BALANCE) > 0) {
+                jdbc.update("UPDATE bank_accounts SET status = 'ACTIVE' WHERE account_id = ?",
+                        destination.accountId());
+            }
         } else if ("WITHDRAWAL".equals(type)) {
             int updated = jdbc.update(
-                    "UPDATE bank_accounts SET balance = balance - ? WHERE account_id = ? AND balance >= ?",
-                    amount, source.accountId(), amount);
+                    "UPDATE bank_accounts SET balance = balance - ? WHERE account_id = ? AND balance - ? > ?",
+                    amount, source.accountId(), amount, MINIMUM_BALANCE);
             if (updated == 0) {
                 throw new InsufficientBalanceException("Insufficient funds");
             }
         } else {
             int debited = jdbc.update(
-                    "UPDATE bank_accounts SET balance = balance - ? WHERE account_id = ? AND balance >= ?",
-                    amount, source.accountId(), amount);
+                    "UPDATE bank_accounts SET balance = balance - ? WHERE account_id = ? AND balance - ? > ?",
+                    amount, source.accountId(), amount, MINIMUM_BALANCE);
             if (debited == 0) {
                 throw new InsufficientBalanceException("Insufficient funds");
             }
@@ -366,6 +396,11 @@ public class TransactionProcessor {
     }
 
     private record AccountRow(
-            String accountId, String customerId, String branchId, BigDecimal balance, String status) {
+            String accountId,
+            String customerId,
+            String branchId,
+            BigDecimal balance,
+            String status,
+            boolean transactionsBlocked) {
     }
 }

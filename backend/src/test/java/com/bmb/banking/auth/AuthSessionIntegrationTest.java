@@ -10,10 +10,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:bmbtest;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
@@ -56,12 +60,15 @@ class AuthSessionIntegrationTest {
                 .getContentAsString();
         JsonNode login = objectMapper.readTree(response);
         String token = login.path("token").asText();
+        Instant expiresAt = Instant.parse(login.path("expiresAt").asText());
+        assertTrue(expiresAt.isAfter(Instant.now()));
         String persistedHash = jdbc.queryForObject(
                 "SELECT token_hash FROM auth_sessions WHERE token_hash = ?", String.class, TokenHash.sha256(token));
         assertEquals(TokenHash.sha256(token), persistedHash);
 
         mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Session-Expires-At"));
         mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/v1/accounts").header("Authorization", "Bearer " + token))

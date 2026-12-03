@@ -23,4 +23,4 @@ logging:
 
 bmb:
   session:
-    lifetime: PT12H
+    lifetime: ${BMB_SESSION_LIFETIME:PT30M}

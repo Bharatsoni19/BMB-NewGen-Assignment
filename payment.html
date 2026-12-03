@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Review | BMB</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="dashboard-page">
+  <div class="main-content payment-content">
+    <header class="topbar">
+      <h2>Payment review</h2>
+      <button class="btn btn-ghost btn-sm" id="cancelPayment" type="button">Cancel and return</button>
+    </header>
+    <main class="payment-body">
+      <section class="panel payment-panel">
+        <div class="panel-header"><h3>Confirm transaction</h3></div>
+        <dl class="profile-details" id="paymentDetails"></dl>
+        <p class="profile-note">This is an internal banking-engine demo, not an external payment gateway. The current app has no configured OTP delivery or transaction-PIN enrollment, so it does not collect a shared code or reuse your login password as a PIN.</p>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="confirmPayment" type="button">Confirm transaction</button>
+        </div>
+      </section>
+      <section class="panel payment-panel" id="receiptPanel" hidden>
+        <div class="panel-header"><h3>Transaction receipt</h3><span id="receiptStatus" class="status-badge"></span></div>
+        <dl class="profile-details" id="receiptDetails"></dl>
+        <p class="profile-note">Demo receipt only. Keep the transaction ID for support and audit lookup.</p>
+        <button class="btn btn-primary" id="downloadReceipt" type="button">Download receipt</button>
+      </section>
+      <p class="payment-error" id="paymentError" role="alert"></p>
+    </main>
+  </div>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/payment.js"></script>
+</body>
+</html>

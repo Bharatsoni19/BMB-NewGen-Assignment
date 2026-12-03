@@ -136,8 +136,15 @@ public class DevBootstrapData implements org.springframework.boot.ApplicationRun
                     VALUES (?, ?, ?, ?, 'ACTIVE')
                     """, accountId, customerId, branchId, initialBalance);
         } else {
-            jdbc.update("UPDATE bank_accounts SET status = 'ACTIVE', branch_id = ? WHERE account_id = ?",
-                    branchId, accountId);
+            jdbc.update("""
+                    UPDATE bank_accounts
+                    SET status = CASE
+                          WHEN balance <= 5000.00 AND status = 'ACTIVE' THEN 'BLOCKED'
+                          ELSE status
+                        END,
+                        branch_id = ?
+                    WHERE account_id = ?
+                    """, branchId, accountId);
         }
     }
 

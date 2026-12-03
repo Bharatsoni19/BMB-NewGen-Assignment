@@ -310,10 +310,18 @@ img {
   min-height: 520px;
 }
 
+.hero-demo-spacer {
+  visibility: hidden;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .orb-stage {
   position: relative;
   width: 480px;
   height: 480px;
+  flex-shrink: 0;
+  transform: translateX(90px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -693,6 +701,10 @@ img {
   font-size: 14px;
   color: var(--text-dim);
   margin-top: 10px;
+}
+
+.footer-brand .logo strong {
+  font-weight: 800;
 }
 
 .footer-links {
@@ -1580,6 +1592,7 @@ img {
   }
   .orb-stage {
     width: min(320px, calc(100vw - 32px));
+    transform: translateX(87px);
   }
   .orbit-label {
     font-size: 11px;
@@ -1742,4 +1755,133 @@ img {
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: 12px;
+}
+
+.profile-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.profile-details > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.profile-details dt {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.profile-details dd {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.profile-note {
+  margin-top: 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.account-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 210px;
+}
+
+.account-controls .btn {
+  padding: 6px 9px;
+}
+
+.account-blocked-row {
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.account-receive-only-row {
+  background: rgba(234, 179, 8, 0.08);
+}
+
+.payment-content {
+  width: 100%;
+}
+
+.payment-body {
+  width: min(calc(100% - 32px), 960px);
+  margin: 32px auto;
+  display: grid;
+  gap: 20px;
+}
+
+.payment-panel {
+  width: 100%;
+}
+
+.payment-error {
+  color: var(--danger);
+  min-height: 1.4em;
+}
+
+.simulation-label {
+  color: var(--warning);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.demo-simulation-panel {
+  margin-bottom: 20px;
+}
+
+.demo-simulation-header {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.demo-simulation-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.demo-simulation-status {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.demo-simulation-status.is-running {
+  color: var(--success);
+}
+
+.demo-simulation-metrics {
+  margin-bottom: 16px;
+}
+
+.demo-simulation-panel .profile-note {
+  margin-bottom: 16px;
+}
+
+#engineSvg {
+  cursor: pointer;
+}
+
+#engineSvg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 50%;
+}
+
+@media (max-width: 640px) {
+  .payment-body {
+    width: min(calc(100% - 20px), 960px);
+    margin: 18px auto;
+  }
 }

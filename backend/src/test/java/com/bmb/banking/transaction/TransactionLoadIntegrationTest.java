@@ -61,7 +61,7 @@ class TransactionLoadIntegrationTest {
         try {
             for (int workers : List.of(1, 5, 10, 20)) {
                 String prefix = "LOAD-" + runId + "-W" + workers + "-";
-                jdbc.update("UPDATE bank_accounts SET balance = 0.00 WHERE account_id = ?", ACCOUNT_ID);
+                jdbc.update("UPDATE bank_accounts SET balance = 0.00, status = 'RECEIVE_ONLY' WHERE account_id = ?", ACCOUNT_ID);
                 long[] durations = new long[TRANSACTIONS_PER_WORKER_COUNT];
                 int successes = 0;
                 int failures = 0;
@@ -155,7 +155,7 @@ class TransactionLoadIntegrationTest {
         if (accountCount == null || accountCount == 0) {
             jdbc.update("""
                     INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                    VALUES (?, ?, 'BR01', 0.00, 'ACTIVE')
+                    VALUES (?, ?, 'BR01', 0.00, 'RECEIVE_ONLY')
                     """, ACCOUNT_ID, CUSTOMER_ID);
         }
     }
@@ -166,6 +166,6 @@ class TransactionLoadIntegrationTest {
         jdbc.update("DELETE FROM transaction_audit WHERE transaction_id LIKE ?", pattern);
         jdbc.update("DELETE FROM ledger_entries WHERE transaction_id LIKE ?", pattern);
         jdbc.update("DELETE FROM bank_transactions WHERE transaction_id LIKE ?", pattern);
-        jdbc.update("UPDATE bank_accounts SET balance = 0.00 WHERE account_id = ?", ACCOUNT_ID);
+        jdbc.update("UPDATE bank_accounts SET balance = 0.00, status = 'RECEIVE_ONLY' WHERE account_id = ?", ACCOUNT_ID);
     }
 }

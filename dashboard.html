@@ -25,6 +25,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
         Transactions
       </button>
+      <button class="nav-item" data-view="demo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="7"/><path d="m10 9 5 3-5 3z"/></svg>
+        Live Demo
+      </button>
       <button class="nav-item" data-view="coordination" id="navCoordination" style="display:none">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-7 5M12 12l7 5"/></svg>
         5-Branch &amp; Graphs
@@ -48,6 +52,14 @@
       <button class="nav-item" data-view="accounts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
         Accounts
+      </button>
+      <button class="nav-item" data-view="accountRequests" id="navAccountRequests" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="10"/></svg>
+        Account Requests
+      </button>
+      <button class="nav-item" data-view="profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>
+        Profile
       </button>
     </nav>
     <div class="sidebar-footer">
@@ -103,7 +115,7 @@
         <div class="dashboard-grid">
           <div class="panel">
             <div class="panel-header"><h3>Recent Transactions</h3></div>
-            <div style="overflow-x:auto"><table class="tx-table"><thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody id="txTableBody"></tbody></table></div>
+            <div style="overflow-x:auto"><table class="tx-table"><thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Receiver / branch</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody id="txTableBody"></tbody></table></div>
           </div>
           <div class="panel">
             <div class="panel-header"><h3>Live Activity Feed</h3><span class="live-indicator" style="font-size:12px"><span class="live-dot"></span> Streaming</span></div>
@@ -300,9 +312,41 @@
           </div>
           <div style="overflow-x:auto">
             <table class="tx-table">
-              <thead><tr><th>ID</th><th>Name</th><th>Account</th><th>Branch</th><th>Balance</th><th>Status</th></tr></thead>
+              <thead><tr><th>Customer ID</th><th>Name</th><th>Email</th><th>Account</th><th>Branch</th><th>Balance</th><th>Status</th><th>Controls</th></tr></thead>
               <tbody id="custTableBody"></tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-accountRequests" style="display:none">
+        <div class="panel">
+          <div class="panel-header"><h3>Customer Account &amp; Transaction Requests</h3></div>
+          <div style="overflow-x:auto">
+            <table class="tx-table">
+              <thead><tr><th>Request</th><th>Customer</th><th>Account</th><th>Action</th><th>Reason</th><th>Requested</th><th>Decision</th></tr></thead>
+              <tbody id="accountRequestsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-profile" style="display:none">
+        <div class="dashboard-grid">
+          <div class="panel">
+            <div class="panel-header"><h3>Profile</h3></div>
+            <dl class="profile-details">
+              <div><dt>Name</dt><dd id="profileName">—</dd></div>
+              <div><dt>User ID</dt><dd id="profileId">—</dd></div>
+              <div><dt>Email</dt><dd id="profileEmail">—</dd></div>
+              <div><dt>Role</dt><dd id="profileRole">—</dd></div>
+              <div><dt>Branch</dt><dd id="profileBranch">—</dd></div>
+            </dl>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>Account &amp; Verification</h3></div>
+            <div id="profileAccounts" class="profile-details"></div>
+            <p class="profile-note">This demo does not collect or store PAN or Aadhaar numbers. IFSC details are not configured; branch codes are shown where available.</p>
           </div>
         </div>
       </div>
@@ -328,16 +372,49 @@
           </form>
           <div style="overflow-x:auto">
             <table class="tx-table">
-              <thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead>
+              <thead><tr><th>Txn ID</th><th>Type</th><th>Account(s)</th><th>Receiver / branch</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead>
               <tbody id="allTxTableBody"></tbody>
             </table>
           </div>
         </div>
       </div>
+
+      <div id="view-demo" style="display:none">
+        <section class="panel demo-simulation-panel">
+          <div class="panel-header demo-simulation-header">
+            <div>
+              <h3>Local Transaction Simulation</h3>
+              <span class="simulation-label">FICTIONAL ACTIVITY · NO BANK DATA IS CHANGED</span>
+            </div>
+            <div class="demo-simulation-controls">
+              <span class="demo-simulation-status" id="demoRunStatus" role="status">Stopped</span>
+              <button class="btn btn-primary btn-sm" id="startDemoSimulation" type="button">Run demo</button>
+              <button class="btn btn-ghost btn-sm" id="stopDemoSimulation" type="button" disabled>Stop</button>
+            </div>
+          </div>
+          <div class="metrics-row demo-simulation-metrics">
+            <div class="metric-card">
+              <div class="metric-label">Virtual balance</div>
+              <div class="metric-value" id="demoVirtualBalance">₹10,000.00</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Dummy transactions</div>
+              <div class="metric-value" id="demoTransactionCount">0</div>
+            </div>
+          </div>
+          <p class="profile-note">Run demo generates fictional deposits, withdrawals, and transfers in this page only. Stop pauses the activity. No transaction API is called.</p>
+          <div style="overflow-x:auto">
+            <table class="tx-table">
+              <thead><tr><th>Demo ID</th><th>Action</th><th>Amount</th><th>Demo receiver</th><th>Result</th><th>Time</th></tr></thead>
+              <tbody id="demoActivity"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </div>
     <footer class="dashboard-footer" aria-label="Application footer">
       <span>BMB Banking Engine</span>
-      <span>Secure session · 30-minute inactivity limit</span>
+      <span>Secure session · 30-minute inactivity timeout</span>
     </footer>
   </div>
 
@@ -363,7 +440,7 @@
         <div class="form-group"><label>Transaction ID (optional)</label><input type="text" id="txnId" placeholder="Auto-generated if empty" /></div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" id="cancelModal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Execute Securely</button>
+          <button type="submit" class="btn btn-primary">Continue to payment review</button>
         </div>
       </form>
     </div>

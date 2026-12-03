@@ -28,6 +28,8 @@ public final class TransactionDtos {
             String type,
             String sourceAccountId,
             String destinationAccountId,
+            String receiverName,
+            String receiverBranchCode,
             BigDecimal amount,
             String status,
             String reason,

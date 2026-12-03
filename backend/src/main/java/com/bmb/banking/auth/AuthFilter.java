@@ -8,20 +8,27 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 
 @Component
 public class AuthFilter extends OncePerRequestFilter {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final Duration sessionLifetime;
 
-    public AuthFilter(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public AuthFilter(
+            JdbcTemplate jdbc,
+            ObjectMapper objectMapper,
+            @Value("${bmb.session.lifetime:PT30M}") Duration sessionLifetime) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
+        this.sessionLifetime = sessionLifetime;
     }
 
     @Override
@@ -50,7 +57,7 @@ public class AuthFilter extends OncePerRequestFilter {
                 SELECT u.user_id, u.name, u.email, u.role, u.branch_id
                 FROM auth_sessions s
                 JOIN app_users u ON u.user_id = s.user_id
-                WHERE s.token_hash = ? AND s.expires_at > CURRENT_TIMESTAMP AND u.status = 'ACTIVE'
+                WHERE s.token_hash = ? AND s.expires_at > CURRENT_TIMESTAMP(6) AND u.status = 'ACTIVE'
                 """, (rs, rowNum) -> new SessionUser(
                 rs.getString("user_id"),
                 rs.getString("name"),
@@ -62,6 +69,18 @@ public class AuthFilter extends OncePerRequestFilter {
             unauthorized(response);
             return;
         }
+        int extended = jdbc.update("""
+                UPDATE auth_sessions SET expires_at = TIMESTAMPADD(SECOND, ?, CURRENT_TIMESTAMP(6))
+                WHERE token_hash = ? AND expires_at > CURRENT_TIMESTAMP(6)
+                """, sessionLifetime.toSeconds(), tokenHash);
+        if (extended != 1) {
+            unauthorized(response);
+            return;
+        }
+        Instant expiresAt = jdbc.queryForObject(
+                "SELECT expires_at FROM auth_sessions WHERE token_hash = ?",
+                (rs, rowNum) -> rs.getTimestamp("expires_at").toInstant(), tokenHash);
+        response.setHeader("X-Session-Expires-At", expiresAt.toString());
         request.setAttribute("actor", users.get(0));
         filterChain.doFilter(request, response);
     }

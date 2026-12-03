@@ -6,7 +6,7 @@
   const permissions = window.BMB_SEED.permissions[session.role];
   if (!permissions) {
     window.BMB_AUTH.clear();
-    window.location.href = "index.html";
+    window.location.replace("index.html");
     return;
   }
 
@@ -26,6 +26,7 @@
     document.getElementById("navChannels").style.display = "flex";
     document.getElementById("managerCashflow").style.display = "block";
     document.getElementById("accountBranchFilterWrap").style.display = "block";
+    document.getElementById("navAccountRequests").style.display = "flex";
   }
   if (!permissions.manageTransactions) {
     document.getElementById("openTransferBtn").style.display = "none";
@@ -90,6 +91,67 @@
     return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN");
   }
 
+  let demoBalance = 10000;
+  let demoCount = 0;
+  let demoTimer = null;
+  const demoActivity = document.getElementById("demoActivity");
+  const demoStatus = document.getElementById("demoRunStatus");
+  const startDemoButton = document.getElementById("startDemoSimulation");
+  const stopDemoButton = document.getElementById("stopDemoSimulation");
+
+  function addDemoTransaction() {
+    const actions = ["DEPOSIT", "WITHDRAWAL", "TRANSFER"];
+    let action = actions[Math.floor(Math.random() * actions.length)];
+    let amount = Math.floor(Math.random() * 800) + 200;
+    if (action !== "DEPOSIT" && demoBalance - amount <= 5000) action = "DEPOSIT";
+
+    if (action === "DEPOSIT") {
+      demoBalance += amount;
+    } else {
+      demoBalance -= amount;
+    }
+
+    demoCount += 1;
+    setText("demoVirtualBalance", formatINR(demoBalance));
+    setText("demoTransactionCount", String(demoCount));
+    const row = document.createElement("tr");
+    [
+      `LOCAL-DEMO-${String(demoCount).padStart(6, "0")}`,
+      action,
+      formatINR(amount),
+      action === "TRANSFER" ? `DEMO-CUS-${String((demoCount % 20) + 1).padStart(3, "0")}` : "—",
+      "SIMULATED",
+      new Date().toLocaleTimeString("en-IN")
+    ].forEach(value => addCell(row, value));
+    demoActivity.prepend(row);
+    while (demoActivity.children.length > 12) demoActivity.lastElementChild.remove();
+  }
+
+  function startDemoSimulation() {
+    if (demoTimer !== null) return;
+    demoStatus.textContent = "Running";
+    demoStatus.classList.add("is-running");
+    startDemoButton.disabled = true;
+    stopDemoButton.disabled = false;
+    addDemoTransaction();
+    demoTimer = window.setInterval(addDemoTransaction, 1500);
+  }
+
+  function stopDemoSimulation() {
+    if (demoTimer !== null) {
+      window.clearInterval(demoTimer);
+      demoTimer = null;
+    }
+    demoStatus.textContent = "Stopped";
+    demoStatus.classList.remove("is-running");
+    startDemoButton.disabled = false;
+    stopDemoButton.disabled = true;
+  }
+
+  startDemoButton.addEventListener("click", startDemoSimulation);
+  stopDemoButton.addEventListener("click", stopDemoSimulation);
+  window.addEventListener("pagehide", stopDemoSimulation);
+
   function addCell(row, value, className) {
     const cell = document.createElement("td");
     cell.textContent = value == null ? "—" : String(value);
@@ -121,6 +183,11 @@
     addCell(row, transaction.transactionId, "transaction-id");
     addCell(row, transaction.type);
     addCell(row, transactionAccountLabel(transaction));
+    const receiver = transaction.destinationAccountId
+      ? [transaction.receiverName, transaction.destinationAccountId, transaction.receiverBranchCode]
+        .filter(Boolean).join(" · ")
+      : "—";
+    addCell(row, receiver);
     addCell(row, formatINR(transaction.amount), "transaction-amount");
     badgeCell(row, transaction.status, String(transaction.status).toLowerCase());
     addCell(row, formatTime(transaction.createdAt));
@@ -206,13 +273,155 @@
     const body = document.getElementById("custTableBody");
     body.replaceChildren(...accounts.map(account => {
       const row = document.createElement("tr");
+      if (account.status === "BLOCKED" || account.status === "INACTIVE" || account.transactionsBlocked) {
+        row.classList.add("account-blocked-row");
+      } else if (account.status === "RECEIVE_ONLY") {
+        row.classList.add("account-receive-only-row");
+      }
       addCell(row, account.customerId);
       addCell(row, account.customerName);
+      addCell(row, account.customerEmail);
       addCell(row, account.accountId);
       addCell(row, account.branchCode);
       addCell(row, formatINR(account.balance));
-      badgeCell(row, account.status, account.status === "ACTIVE" ? "success" : "failed");
+      const displayedStatus = account.transactionsBlocked
+        ? `${account.status.replace("_", " ")} · transactions blocked`
+        : account.status.replace("_", " ");
+      badgeCell(row, displayedStatus, account.status === "ACTIVE" && !account.transactionsBlocked ? "success"
+        : account.status === "RECEIVE_ONLY" ? "rejected" : "failed");
+      const actions = document.createElement("td");
+      actions.className = "account-controls";
+      if (session.role === "CUSTOMER") {
+        const accountAction = account.status === "ACTIVE" ? "BLOCK_ACCOUNT" : "UNBLOCK_ACCOUNT";
+        const transactionAction = account.transactionsBlocked ? "UNBLOCK_TRANSACTIONS" : "BLOCK_TRANSACTIONS";
+        actions.append(
+          controlRequestButton(account, accountAction, accountAction === "BLOCK_ACCOUNT" ? "Request block" : "Request unblock"),
+          controlRequestButton(account, transactionAction,
+            transactionAction === "BLOCK_TRANSACTIONS" ? "Request txn block" : "Request txn unblock")
+        );
+      } else {
+        const statuses = ["BLOCKED", "ACTIVE"];
+        if (session.role === "MANAGER") statuses.push("RECEIVE_ONLY");
+        statuses.forEach(status => {
+          if (account.status === status) return;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn btn-ghost btn-sm";
+          button.textContent = status === "RECEIVE_ONLY" ? "Receive only" : status === "BLOCKED" ? "Block" : "Unblock";
+          button.addEventListener("click", async () => {
+            try {
+              const label = status === "RECEIVE_ONLY" ? "open this account for deposits only"
+                : status.toLowerCase() + " this account";
+              if (!window.confirm(`Are you sure you want to ${label}?`)) return;
+              await window.BMB_API.updateAccountStatus(account.accountId, status);
+              toast(`Account ${account.accountId} is now ${status.replace("_", " ").toLowerCase()}`, "success");
+              await refreshAccounts();
+            } catch (error) {
+              toast(error.message, "error");
+            }
+          });
+          actions.appendChild(button);
+        });
+      }
+      row.appendChild(actions);
       return row;
+    }));
+  }
+
+  function controlRequestButton(account, requestType, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-ghost btn-sm";
+    button.textContent = label;
+    button.addEventListener("click", async () => {
+      try {
+        await window.BMB_API.submitAccountControlRequest(
+          account.accountId,
+          requestType,
+          "Customer request submitted from dashboard"
+        );
+        toast("Request submitted for manager review", "success");
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+    return button;
+  }
+
+  async function refreshAccountRequests() {
+    const requests = await window.BMB_API.accountControlRequests("PENDING");
+    const body = document.getElementById("accountRequestsBody");
+    body.replaceChildren(...requests.map(request => {
+      const row = document.createElement("tr");
+      addCell(row, request.requestId, "transaction-id");
+      addCell(row, `${request.customerName} (${request.customerId})`);
+      addCell(row, request.accountId);
+      addCell(row, request.requestType.replaceAll("_", " "));
+      addCell(row, request.reason);
+      addCell(row, formatTime(request.requestedAt));
+      const actionCell = document.createElement("td");
+      if (request.status === "PENDING" && session.role === "MANAGER") {
+        ["APPROVE", "REJECT"].forEach(decision => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = decision === "APPROVE" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+          button.textContent = decision === "APPROVE" ? "Approve" : "Reject";
+          button.addEventListener("click", async () => {
+            try {
+              await window.BMB_API.decideAccountControlRequest(request.requestId, decision);
+              toast(`Request ${decision.toLowerCase()}d`, "success");
+              await Promise.all([refreshAccountRequests(), refreshAccounts()]);
+            } catch (error) {
+              toast(error.message, "error");
+            }
+          });
+          actionCell.appendChild(button);
+        });
+      } else {
+        actionCell.textContent = request.status;
+      }
+      row.appendChild(actionCell);
+      return row;
+    }));
+    if (requests.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      cell.textContent = "No pending account requests.";
+      row.appendChild(cell);
+      body.replaceChildren(row);
+    }
+  }
+
+  async function refreshProfile() {
+    setText("profileName", session.name);
+    setText("profileId", session.id);
+    setText("profileEmail", session.email);
+    setText("profileRole", session.role.replace("_", " "));
+    setText("profileBranch", session.branchId || "—");
+    const container = document.getElementById("profileAccounts");
+    if (session.role !== "CUSTOMER") {
+      container.textContent = "Staff access is scoped by role and branch. No personal customer account is linked.";
+      return;
+    }
+    const accounts = await window.BMB_API.accounts(20);
+    container.replaceChildren(...accounts.map(account => {
+      const details = document.createElement("div");
+      [
+        ["Account", account.accountId],
+        ["Balance", formatINR(account.balance)],
+        ["Branch code", account.branchCode],
+        ["Account status", account.status.replace("_", " ")]
+      ].forEach(([label, value]) => {
+        const item = document.createElement("div");
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = value;
+        item.append(term, description);
+        details.appendChild(item);
+      });
+      return details;
     }));
   }
 
@@ -809,7 +1018,10 @@
     tests: "Transaction Test Simulator",
     approvals: "Customer ID Approvals",
     accounts: "Customer Accounts",
-    transactions: "Transaction History"
+    accountRequests: "Account Control Requests",
+    profile: "Profile",
+    transactions: "Transaction History",
+    demo: "Local Demo Simulator"
   };
   const views = Object.keys(viewTitles);
 
@@ -831,12 +1043,19 @@
     }
     if (name === "approvals") renderApprovals().catch(error => toast(error.message, "error"));
     if (name === "accounts") refreshAccounts().catch(error => toast(error.message, "error"));
+    if (name === "accountRequests") refreshAccountRequests().catch(error => toast(error.message, "error"));
+    if (name === "profile") refreshProfile().catch(error => toast(error.message, "error"));
     if (name === "transactions") refreshTransactions().catch(error => toast(error.message, "error"));
   }
 
   document.querySelectorAll(".nav-item[data-view]").forEach(item => {
     item.addEventListener("click", () => showView(item.dataset.view));
   });
+  if (sessionStorage.getItem("bmb_dashboard_demo_autostart") === "true") {
+    sessionStorage.removeItem("bmb_dashboard_demo_autostart");
+    showView("demo");
+    startDemoSimulation();
+  }
   document.getElementById("transactionSearchForm").addEventListener("submit", event => {
     event.preventDefault();
     refreshTransactions().catch(error => toast(error.message, "error"));
@@ -851,7 +1070,7 @@
       toast(error.message, "error");
       window.BMB_AUTH.clear();
     } finally {
-      window.location.href = "index.html";
+      window.location.replace("index.html");
     }
   });
 
@@ -921,27 +1140,13 @@
       channel: selectedChannel
     };
     submitButton.disabled = true;
-    submitButton.textContent = "Processing…";
     try {
-      const result = await window.BMB_API.createTransaction(transaction);
-      if (result.status === "SUCCESS") {
-        toast(`${result.type} of ${formatINR(result.amount)} completed`, "success");
-      } else {
-        toast(`${result.status}: ${result.reason}`, "error");
-      }
-      form.reset();
-      if (channelSelect) channelSelect.value = session.role === "CUSTOMER" ? "INTERNET" : "BRANCH";
-      closeModal();
-      await refreshOverview();
-      if (document.getElementById("view-accounts").style.display !== "none") {
-        await refreshAccounts();
-      }
+      sessionStorage.setItem("bmb_pending_transaction", JSON.stringify(transaction));
+      window.location.assign("payment.html");
     } catch (error) {
       toast(error.message, "error");
     } finally {
       submitButton.disabled = false;
-      submitButton.textContent = "Execute Securely";
-      syncTransactionFields();
     }
   });
 
@@ -952,6 +1157,7 @@
   } else if (session.role === "IT") {
     setText("pageTitle", "IT Security & Audit Console");
   }
+  window.BMB_AUTH.enforceHomeOnHistory();
   refreshOverview();
   setInterval(() => {
     if (document.visibilityState === "visible") refreshOverview();

@@ -61,7 +61,7 @@ class TransactionApiIntegrationTest {
                 passwordEncoder.encode(UUID.randomUUID().toString()));
         jdbc.update("""
                 INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                VALUES (?, ?, 'BR01', 10.00, 'ACTIVE')
+                VALUES (?, ?, 'BR01', 10.00, 'RECEIVE_ONLY')
                 """, accountId, customerId);
     }
 
@@ -108,7 +108,9 @@ class TransactionApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("SUCCESS"));
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.receiverName").value("API Test Customer"))
+                .andExpect(jsonPath("$.receiverBranchCode").value("MUM-C"));
         assertEquals(0, new BigDecimal("35.50").compareTo(jdbc.queryForObject(
                 "SELECT balance FROM bank_accounts WHERE account_id = ?", BigDecimal.class, accountId)));
         assertEquals(1, jdbc.queryForObject(

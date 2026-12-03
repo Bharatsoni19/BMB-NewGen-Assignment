@@ -62,9 +62,13 @@ public class TransactionController {
                 status, Set.of("PROCESSING", "SUCCESS", "FAILED", "REJECTED"), "status");
         StringBuilder sql = new StringBuilder("""
                 SELECT t.transaction_id, t.transaction_type, t.source_account_id, t.destination_account_id,
+                       u.name AS receiver_name, b.code AS receiver_branch_code,
                        t.amount, t.status, t.failure_reason, t.initiated_by, t.worker_name, t.duration_ms,
                        t.created_at, t.completed_at
                 FROM bank_transactions t
+                LEFT JOIN bank_accounts a ON a.account_id = t.destination_account_id
+                LEFT JOIN app_users u ON u.user_id = a.customer_id
+                LEFT JOIN branches b ON b.branch_id = a.branch_id
                 WHERE t.transaction_id NOT LIKE 'TEST-%'
                   AND t.transaction_id NOT LIKE 'LOAD-%'
                   AND t.transaction_id NOT LIKE 'SIM-%'

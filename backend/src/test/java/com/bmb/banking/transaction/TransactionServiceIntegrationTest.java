@@ -91,13 +91,13 @@ class TransactionServiceIntegrationTest {
 
     @Test
     void concurrentWithdrawalsCannotOverdrawAnAccount() throws Exception {
-        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("15000.00"), BigDecimal.ZERO);
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             Future<TransactionDtos.Result> first = workers.submit(
                     () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "7000.00"), MANAGER));
             Future<TransactionDtos.Result> second = workers.submit(
-                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "5000.00"), MANAGER));
+                    () -> service.execute(request(transactionId(), "WITHDRAWAL", ACCOUNT_ONE, null, "9000.00"), MANAGER));
 
             List<TransactionDtos.Result> results = List.of(first.get(), second.get());
             String outcomes = results.stream()
@@ -112,15 +112,15 @@ class TransactionServiceIntegrationTest {
 
     @Test
     void transferUpdatesBothAccountsAndWritesBalancedLedgerEntries() {
-        resetAccounts(new BigDecimal("1000.00"), new BigDecimal("500.00"));
+        resetAccounts(new BigDecimal("10000.00"), new BigDecimal("10000.00"));
         String id = transactionId();
 
         TransactionDtos.Result result = service.execute(
                 request(id, "TRANSFER", ACCOUNT_ONE, ACCOUNT_TWO, "250.00"), MANAGER);
 
         assertEquals("SUCCESS", result.status(), result.reason());
-        assertEquals(0, new BigDecimal("750.00").compareTo(balance(ACCOUNT_ONE)));
-        assertEquals(0, new BigDecimal("750.00").compareTo(balance(ACCOUNT_TWO)));
+        assertEquals(0, new BigDecimal("9750.00").compareTo(balance(ACCOUNT_ONE)));
+        assertEquals(0, new BigDecimal("10250.00").compareTo(balance(ACCOUNT_TWO)));
         assertEquals(2L, ledgerCount(id));
     }
 
@@ -212,16 +212,20 @@ class TransactionServiceIntegrationTest {
         if (count == null || count == 0) {
             jdbc.update("""
                     INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                    VALUES (?, ?, 'BR01', 0.00, 'ACTIVE')
+                    VALUES (?, ?, 'BR01', 0.00, 'RECEIVE_ONLY')
                     """, id, customerId);
         }
     }
 
     private void resetAccounts(BigDecimal first, BigDecimal second) {
-        jdbc.update("UPDATE bank_accounts SET balance = ?, status = 'ACTIVE' WHERE account_id = ?",
-                first, ACCOUNT_ONE);
-        jdbc.update("UPDATE bank_accounts SET balance = ?, status = 'ACTIVE' WHERE account_id = ?",
-                second, ACCOUNT_TWO);
+        jdbc.update("UPDATE bank_accounts SET balance = ?, status = ? WHERE account_id = ?",
+                first, accountStatus(first), ACCOUNT_ONE);
+        jdbc.update("UPDATE bank_accounts SET balance = ?, status = ? WHERE account_id = ?",
+                second, accountStatus(second), ACCOUNT_TWO);
+    }
+
+    private String accountStatus(BigDecimal balance) {
+        return balance.compareTo(new BigDecimal("5000.00")) > 0 ? "ACTIVE" : "RECEIVE_ONLY";
     }
 
     private BigDecimal balance(String accountId) {

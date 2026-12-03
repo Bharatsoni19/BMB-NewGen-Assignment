@@ -31,7 +31,7 @@ public class AuthService {
             JdbcTemplate jdbc,
             PasswordEncoder passwordEncoder,
             SecurityEventRecorder securityEvents,
-            @Value("${bmb.session.lifetime:PT12H}") Duration sessionLifetime) {
+            @Value("${bmb.session.lifetime:PT30M}") Duration sessionLifetime) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.securityEvents = securityEvents;
@@ -66,16 +66,19 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid identity or password");
         }
 
-        jdbc.update("DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP");
+        jdbc.update("DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP(6)");
 
         byte[] rawToken = new byte[32];
         secureRandom.nextBytes(rawToken);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(rawToken);
-        Instant expiresAt = Instant.now().plus(sessionLifetime);
+        String tokenHash = TokenHash.sha256(token);
         jdbc.update("""
                 INSERT INTO auth_sessions (token_hash, user_id, expires_at)
-                VALUES (?, ?, ?)
-                """, TokenHash.sha256(token), row.id(), expiresAt);
+                VALUES (?, ?, TIMESTAMPADD(SECOND, ?, CURRENT_TIMESTAMP(6)))
+                """, tokenHash, row.id(), sessionLifetime.toSeconds());
+        Instant expiresAt = jdbc.queryForObject(
+                "SELECT expires_at FROM auth_sessions WHERE token_hash = ?",
+                (rs, rowNum) -> rs.getTimestamp("expires_at").toInstant(), tokenHash);
 
         securityEvents.record("LOGIN_SUCCESS", row.id(), clientIp, "ALLOWED",
                 "Role " + row.role() + " authenticated");

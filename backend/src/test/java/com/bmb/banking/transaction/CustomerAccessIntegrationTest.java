@@ -61,14 +61,14 @@ class CustomerAccessIntegrationTest {
     void setUp() throws Exception {
         originalBalance = jdbc.queryForObject(
                 "SELECT balance FROM bank_accounts WHERE account_id = ?", BigDecimal.class, CUSTOMER_ACCOUNT);
-        jdbc.update("UPDATE bank_accounts SET balance = 1000.00 WHERE account_id = ?", CUSTOMER_ACCOUNT);
+        jdbc.update("UPDATE bank_accounts SET balance = 10000.00, status = 'ACTIVE' WHERE account_id = ?", CUSTOMER_ACCOUNT);
         jdbc.update("""
                 INSERT INTO app_users (user_id, name, email, password_hash, role, branch_id, status)
                 VALUES (?, 'Other Customer', 'other-customer@bmb.invalid', ?, 'CUSTOMER', 'BR02', 'ACTIVE')
                 """, OTHER_CUSTOMER, passwordEncoder.encode(UUID.randomUUID().toString()));
         jdbc.update("""
                 INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                VALUES (?, ?, 'BR02', 500.00, 'ACTIVE')
+                VALUES (?, ?, 'BR02', 5500.00, 'ACTIVE')
                 """, OTHER_ACCOUNT, OTHER_CUSTOMER);
 
         String login = mockMvc.perform(post("/api/v1/auth/login")
@@ -141,7 +141,7 @@ class CustomerAccessIntegrationTest {
                 "channel", "MOBILE"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("REJECTED"));
-        assertEquals(0, new BigDecimal("500.00").compareTo(jdbc.queryForObject(
+        assertEquals(0, new BigDecimal("5500.00").compareTo(jdbc.queryForObject(
                 "SELECT balance FROM bank_accounts WHERE account_id = ?", BigDecimal.class, OTHER_ACCOUNT)));
         assertTrue(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM transaction_audit WHERE transaction_id = ?", Integer.class, rejectedId) > 0);
@@ -155,9 +155,9 @@ class CustomerAccessIntegrationTest {
                 "channel", "MOBILE"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("SUCCESS"));
-        assertEquals(0, new BigDecimal("1015.00").compareTo(jdbc.queryForObject(
+        assertEquals(0, new BigDecimal("10015.00").compareTo(jdbc.queryForObject(
                 "SELECT balance FROM bank_accounts WHERE account_id = ?", BigDecimal.class, CUSTOMER_ACCOUNT)));
-        assertEquals(0, new BigDecimal("510.00").compareTo(jdbc.queryForObject(
+        assertEquals(0, new BigDecimal("5510.00").compareTo(jdbc.queryForObject(
                 "SELECT balance FROM bank_accounts WHERE account_id = ?", BigDecimal.class, OTHER_ACCOUNT)));
     }
 

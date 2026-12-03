@@ -17,7 +17,7 @@
         await window.BMB_AUTH.logout();
         throw new Error("This account cannot access the engine console.");
       }
-      window.location.href = "dashboard.html";
+      window.location.replace("dashboard.html");
     } catch (error) {
       document.querySelector(".login-footer").textContent = error.message;
     } finally {

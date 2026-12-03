@@ -139,7 +139,7 @@ public class ProfileService {
                 "CUSTOMER", profile.branchId());
         jdbc.update("""
                 INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                VALUES (?, ?, ?, 0.00, 'ACTIVE')
+                VALUES (?, ?, ?, 0.00, 'RECEIVE_ONLY')
                 """, accountId, userId, profile.branchId());
         return new ProfileDtos.DecisionResponse(requestId, status, userId, temporaryPassword, accountId);
     }

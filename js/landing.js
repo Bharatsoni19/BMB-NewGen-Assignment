@@ -5,6 +5,9 @@
   const stepNew = document.getElementById("stepNewProfile");
   const title = document.getElementById("signinTitle");
   let selectedRole = null;
+  let demoEntry = false;
+  const authNotice = window.BMB_AUTH.consumeNotice();
+  if (authNotice) toast(authNotice, "error");
 
   function toast(message, type = "info") {
     const container = document.getElementById("toastContainer");
@@ -23,6 +26,13 @@
   }
 
   function openModal() {
+    demoEntry = false;
+    modal.classList.add("open");
+    showStep("role");
+  }
+
+  function openDemoModal() {
+    demoEntry = true;
     modal.classList.add("open");
     showStep("role");
   }
@@ -38,9 +48,18 @@
     title.textContent = name === "role" ? "Choose a sign-in" : name === "creds" ? "Sign In" : "Request Customer ID";
   }
 
-  ["openSignInBtn", "openSignInBtn2", "openSignInBtn3"].forEach(id => {
+  ["openSignInBtn", "openSignInBtn3"].forEach(id => {
     const element = document.getElementById(id);
     if (element) element.addEventListener("click", openModal);
+  });
+  document.getElementById("openSimulationBtn").addEventListener("click", openDemoModal);
+  const engineIcon = document.getElementById("engineSvg");
+  engineIcon.addEventListener("click", openDemoModal);
+  engineIcon.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openDemoModal();
+    }
   });
   const mobileMenuButton = document.getElementById("mobileMenuBtn");
   const navLinks = document.getElementById("primaryNavLinks");
@@ -68,9 +87,9 @@
       selectedRole = card.dataset.role;
       const sampleId = window.BMB_SEED.roleExamples[selectedRole];
       document.getElementById("roleHint").textContent =
-        `Signing in as ${selectedRole.replace("_", " ")}`;
+        `Signing in as ${selectedRole.replace("_", " ")}${demoEntry ? " for a simulated-only demo" : ""}`;
       document.getElementById("demoHint").textContent =
-        `Development account ID: ${sampleId}. Use the local password configured for the backend.`;
+        `Development account ID: ${sampleId}. Use the local password configured for the backend.${demoEntry ? " The demo simulation does not post transactions or change bank data." : ""}`;
       document.getElementById("loginId").value = sampleId;
       document.getElementById("loginPass").value = "";
       showStep("creds");
@@ -119,7 +138,12 @@
         return;
       }
       toast(`Welcome, ${user.name}`, "success");
-      window.location.href = "dashboard.html";
+      if (demoEntry) {
+        sessionStorage.setItem("bmb_dashboard_demo_autostart", "true");
+      } else {
+        sessionStorage.removeItem("bmb_dashboard_demo_autostart");
+      }
+      window.location.replace("dashboard.html");
     } catch (error) {
       toast(error.message, "error");
     } finally {

@@ -80,6 +80,7 @@
           <include>index.html</include>
           <include>login.html</include>
           <include>dashboard.html</include>
+          <include>payment.html</include>
           <include>css/**</include>
           <include>js/**</include>
           <include>assets/**</include>

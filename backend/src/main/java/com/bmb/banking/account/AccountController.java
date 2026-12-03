@@ -36,8 +36,8 @@ public class AccountController {
 
         if ("CUSTOMER".equals(actor.role())) {
             return jdbc.query("""
-                    SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
-                           b.code AS branch_code, a.balance, a.status
+                    SELECT a.account_id, a.customer_id, u.name AS customer_name, u.email AS customer_email, a.branch_id,
+                           b.code AS branch_code, a.balance, a.status, a.transactions_blocked
                     FROM bank_accounts a
                     JOIN app_users u ON u.user_id = a.customer_id
                     JOIN branches b ON b.branch_id = a.branch_id
@@ -50,8 +50,8 @@ public class AccountController {
         if ("IT".equals(actor.role()) || ("MANAGER".equals(actor.role()) && branchId != null && !branchId.isBlank())) {
             if ("ALL".equalsIgnoreCase(branchId)) {
                 return jdbc.query("""
-                        SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
-                               b.code AS branch_code, a.balance, a.status
+                        SELECT a.account_id, a.customer_id, u.name AS customer_name, u.email AS customer_email, a.branch_id,
+                               b.code AS branch_code, a.balance, a.status, a.transactions_blocked
                         FROM bank_accounts a
                         JOIN app_users u ON u.user_id = a.customer_id
                         JOIN branches b ON b.branch_id = a.branch_id
@@ -68,8 +68,8 @@ public class AccountController {
                     throw new ApiException(HttpStatus.FORBIDDEN, "Branch outside coordination scope");
                 }
                 return jdbc.query("""
-                        SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
-                               b.code AS branch_code, a.balance, a.status
+                        SELECT a.account_id, a.customer_id, u.name AS customer_name, u.email AS customer_email, a.branch_id,
+                               b.code AS branch_code, a.balance, a.status, a.transactions_blocked
                         FROM bank_accounts a
                         JOIN app_users u ON u.user_id = a.customer_id
                         JOIN branches b ON b.branch_id = a.branch_id
@@ -80,8 +80,8 @@ public class AccountController {
                         """, this::mapAccount, normalizedBranch, safeLimit);
             }
             return jdbc.query("""
-                    SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
-                           b.code AS branch_code, a.balance, a.status
+                    SELECT a.account_id, a.customer_id, u.name AS customer_name, u.email AS customer_email, a.branch_id,
+                           b.code AS branch_code, a.balance, a.status, a.transactions_blocked
                     FROM bank_accounts a
                     JOIN app_users u ON u.user_id = a.customer_id
                     JOIN branches b ON b.branch_id = a.branch_id
@@ -94,8 +94,8 @@ public class AccountController {
         }
 
         return jdbc.query("""
-                SELECT a.account_id, a.customer_id, u.name AS customer_name, a.branch_id,
-                       b.code AS branch_code, a.balance, a.status
+                SELECT a.account_id, a.customer_id, u.name AS customer_name, u.email AS customer_email, a.branch_id,
+                       b.code AS branch_code, a.balance, a.status, a.transactions_blocked
                 FROM bank_accounts a
                 JOIN app_users u ON u.user_id = a.customer_id
                 JOIN branches b ON b.branch_id = a.branch_id
@@ -111,19 +111,23 @@ public class AccountController {
                 rs.getString("account_id"),
                 rs.getString("customer_id"),
                 rs.getString("customer_name"),
+                rs.getString("customer_email"),
                 rs.getString("branch_id"),
                 rs.getString("branch_code"),
                 rs.getBigDecimal("balance"),
-                rs.getString("status"));
+                rs.getString("status"),
+                rs.getBoolean("transactions_blocked"));
     }
 
     public record Account(
             String accountId,
             String customerId,
             String customerName,
+            String customerEmail,
             String branchId,
             String branchCode,
             BigDecimal balance,
-            String status) {
+            String status,
+            boolean transactionsBlocked) {
     }
 }

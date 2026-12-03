@@ -143,21 +143,21 @@ public class TestService {
     }
 
     private String concurrentWithdrawals(SessionUser actor) throws Exception {
-        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("15000.00"), BigDecimal.ZERO);
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             Future<TransactionDtos.Result> first = workers.submit(
                     () -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "7000.00"));
             Future<TransactionDtos.Result> second = workers.submit(
-                    () -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "5000.00"));
+                    () -> execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "9000.00"));
             TransactionDtos.Result resultOne = first.get(30, TimeUnit.SECONDS);
             TransactionDtos.Result resultTwo = second.get(30, TimeUnit.SECONDS);
             long successes = List.of(resultOne, resultTwo).stream()
                     .filter(result -> "SUCCESS".equals(result.status())).count();
             BigDecimal balance = balance(ACCOUNT_ONE);
             if (successes != 1 || balance.signum() < 0
-                    || !(balance.compareTo(new BigDecimal("3000.00")) == 0
-                    || balance.compareTo(new BigDecimal("5000.00")) == 0)) {
+                    || !(balance.compareTo(new BigDecimal("6000.00")) == 0
+                    || balance.compareTo(new BigDecimal("8000.00")) == 0)) {
                 throw new IllegalStateException("Competing withdrawals violated the balance invariant");
             }
             return "One withdrawal succeeded; final balance was " + balance.toPlainString();
@@ -167,33 +167,33 @@ public class TestService {
     }
 
     private String idempotency(SessionUser actor) {
-        resetAccounts(new BigDecimal("1000.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
         String id = testTransactionId("TC02");
         TransactionDtos.Request request = request(id, "DEPOSIT", null, ACCOUNT_ONE, "250.00");
         TransactionDtos.Result first = transactions.execute(request, actor);
         TransactionDtos.Result retry = transactions.execute(request, actor);
         if (!"SUCCESS".equals(first.status()) || !first.transactionId().equals(retry.transactionId())
-                || balance(ACCOUNT_ONE).compareTo(new BigDecimal("1250.00")) != 0) {
+                || balance(ACCOUNT_ONE).compareTo(new BigDecimal("10250.00")) != 0) {
             throw new IllegalStateException("An idempotent retry changed the account balance more than once");
         }
         return "Retry returned the original result and the deposit was applied once";
     }
 
     private String negativeBalance(SessionUser actor) {
-        resetAccounts(new BigDecimal("100.00"), BigDecimal.ZERO);
-        TransactionDtos.Result result = execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "101.00");
-        if (!"REJECTED".equals(result.status()) || balance(ACCOUNT_ONE).compareTo(new BigDecimal("100.00")) != 0) {
+        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
+        TransactionDtos.Result result = execute(actor, "WITHDRAWAL", ACCOUNT_ONE, null, "10001.00");
+        if (!"REJECTED".equals(result.status()) || balance(ACCOUNT_ONE).compareTo(new BigDecimal("10000.00")) != 0) {
             throw new IllegalStateException("An overdraw was not rejected without changing the balance");
         }
-        return "Overdraw was rejected and the balance remained 100.00";
+        return "Overdraw was rejected and the balance remained 10000.00";
     }
 
     private String transferAtomicity(SessionUser actor) {
-        resetAccounts(new BigDecimal("1000.00"), new BigDecimal("100.00"));
+        resetAccounts(new BigDecimal("10000.00"), new BigDecimal("10000.00"));
         TransactionDtos.Result result = execute(actor, "TRANSFER", ACCOUNT_ONE, ACCOUNT_TWO, "250.00");
         if (!"SUCCESS".equals(result.status())
-                || balance(ACCOUNT_ONE).compareTo(new BigDecimal("750.00")) != 0
-                || balance(ACCOUNT_TWO).compareTo(new BigDecimal("350.00")) != 0
+                || balance(ACCOUNT_ONE).compareTo(new BigDecimal("9750.00")) != 0
+                || balance(ACCOUNT_TWO).compareTo(new BigDecimal("10250.00")) != 0
                 || ledgerCount(result.transactionId()) != 2) {
             throw new IllegalStateException("Transfer did not debit and credit both accounts atomically");
         }
@@ -201,7 +201,7 @@ public class TestService {
     }
 
     private String duplicateIdMismatch(SessionUser actor) {
-        resetAccounts(new BigDecimal("1000.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
         String id = testTransactionId("TC05");
         transactions.execute(request(id, "DEPOSIT", null, ACCOUNT_ONE, "100.00"), actor);
         try {
@@ -210,18 +210,18 @@ public class TestService {
         } catch (ApiException exception) {
             if (exception.status() != HttpStatus.CONFLICT) throw exception;
         }
-        if (balance(ACCOUNT_ONE).compareTo(new BigDecimal("1100.00")) != 0) {
+        if (balance(ACCOUNT_ONE).compareTo(new BigDecimal("10100.00")) != 0) {
             throw new IllegalStateException("A duplicate request changed the balance");
         }
         return "Reusing an ID with a different request returned HTTP 409 with no extra impact";
     }
 
     private String inactiveAccount(SessionUser actor) {
-        resetAccounts(new BigDecimal("1000.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("10000.00"), BigDecimal.ZERO);
         jdbc.update("UPDATE bank_accounts SET status = 'INACTIVE' WHERE account_id = ?", ACCOUNT_ONE);
         try {
             TransactionDtos.Result result = execute(actor, "DEPOSIT", null, ACCOUNT_ONE, "10.00");
-            if (!"REJECTED".equals(result.status()) || balance(ACCOUNT_ONE).compareTo(new BigDecimal("1000.00")) != 0) {
+            if (!"REJECTED".equals(result.status()) || balance(ACCOUNT_ONE).compareTo(new BigDecimal("10000.00")) != 0) {
                 throw new IllegalStateException("An inactive account accepted a deposit");
             }
         } finally {
@@ -231,7 +231,7 @@ public class TestService {
     }
 
     private String opposingTransfers(SessionUser actor) throws Exception {
-        resetAccounts(new BigDecimal("1000.00"), new BigDecimal("1000.00"));
+        resetAccounts(new BigDecimal("10000.00"), new BigDecimal("10000.00"));
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             Future<TransactionDtos.Result> first = workers.submit(
@@ -241,7 +241,7 @@ public class TestService {
             TransactionDtos.Result resultOne = first.get(30, TimeUnit.SECONDS);
             TransactionDtos.Result resultTwo = second.get(30, TimeUnit.SECONDS);
             if (!"SUCCESS".equals(resultOne.status()) || !"SUCCESS".equals(resultTwo.status())
-                    || balance(ACCOUNT_ONE).add(balance(ACCOUNT_TWO)).compareTo(new BigDecimal("2000.00")) != 0) {
+                    || balance(ACCOUNT_ONE).add(balance(ACCOUNT_TWO)).compareTo(new BigDecimal("20000.00")) != 0) {
                 throw new IllegalStateException("Opposing transfers deadlocked or changed the combined balance");
             }
             return "Both opposing transfers completed and preserved the combined balance";
@@ -263,7 +263,7 @@ public class TestService {
     }
 
     private String highVolumeBatch(SessionUser actor) throws Exception {
-        resetAccounts(new BigDecimal("2500.00"), BigDecimal.ZERO);
+        resetAccounts(new BigDecimal("6000.00"), BigDecimal.ZERO);
         ExecutorService workers = Executors.newFixedThreadPool(10);
         try {
             List<Callable<TransactionDtos.Result>> tasks = new ArrayList<>(5000);
@@ -280,7 +280,7 @@ public class TestService {
                     throw new IllegalStateException("A transaction in the batch did not succeed");
                 }
             }
-            if (balance(ACCOUNT_ONE).compareTo(new BigDecimal("2500.00")) != 0) {
+            if (balance(ACCOUNT_ONE).compareTo(new BigDecimal("6000.00")) != 0) {
                 throw new IllegalStateException("The batch produced an unexpected final balance");
             }
             return "5,000 transactions completed on 10 workers with the expected final balance";
@@ -293,7 +293,7 @@ public class TestService {
     }
 
     private String rollbackOnFailure() {
-        resetAccounts(new BigDecimal("1000.00"), new BigDecimal("500.00"));
+        resetAccounts(new BigDecimal("10000.00"), new BigDecimal("10000.00"));
         BigDecimal firstBefore = balance(ACCOUNT_ONE);
         BigDecimal secondBefore = balance(ACCOUNT_TWO);
         try {
@@ -362,7 +362,7 @@ public class TestService {
         if (count == null || count == 0) {
             jdbc.update("""
                     INSERT INTO bank_accounts (account_id, customer_id, branch_id, balance, status)
-                    VALUES (?, ?, 'BR01', 0.00, 'ACTIVE')
+                    VALUES (?, ?, 'BR01', 0.00, 'RECEIVE_ONLY')
                     """, accountId, customerId);
         }
     }
@@ -372,10 +372,14 @@ public class TestService {
     }
 
     private void resetAccounts(BigDecimal first, BigDecimal second) {
-        jdbc.update("UPDATE bank_accounts SET balance = ?, status = 'ACTIVE' WHERE account_id = ?",
-                first, ACCOUNT_ONE);
-        jdbc.update("UPDATE bank_accounts SET balance = ?, status = 'ACTIVE' WHERE account_id = ?",
-                second, ACCOUNT_TWO);
+        jdbc.update("UPDATE bank_accounts SET balance = ?, status = ?, transactions_blocked = FALSE WHERE account_id = ?",
+                first, accountStatus(first), ACCOUNT_ONE);
+        jdbc.update("UPDATE bank_accounts SET balance = ?, status = ?, transactions_blocked = FALSE WHERE account_id = ?",
+                second, accountStatus(second), ACCOUNT_TWO);
+    }
+
+    private String accountStatus(BigDecimal balance) {
+        return balance.compareTo(new BigDecimal("5000.00")) > 0 ? "ACTIVE" : "RECEIVE_ONLY";
     }
 
     private void cleanupTestTransactions() {

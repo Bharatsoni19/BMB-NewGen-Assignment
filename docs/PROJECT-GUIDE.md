@@ -29,6 +29,7 @@ This is **not** a multi-module Maven project. There is one Maven project under `
 ├── index.html                 Public landing page and sign-in/profile-request dialog
 ├── login.html                 Standalone sign-in page
 ├── dashboard.html             Banking and operations dashboard layout
+├── payment.html               Transaction review and downloadable demo receipt
 ├── css/
 │   └── styles.css             Shared visual styles and responsive layouts
 ├── js/
@@ -38,6 +39,7 @@ This is **not** a multi-module Maven project. There is one Maven project under `
 │   ├── landing.js             Landing-page dialog and profile-request behavior
 │   ├── login.js               Standalone login form behavior
 │   ├── dashboard.js           Dashboard data loading, interactions, and SVG charts
+│   ├── payment.js             Payment review, transaction confirmation, and receipt
 │   └── particles.js           Decorative SVG animation
 ├── assets/                    Static images and icons
 ├── backend/
@@ -45,7 +47,7 @@ This is **not** a multi-module Maven project. There is one Maven project under `
 │   ├── Dockerfile             Container build and Java runtime
 │   └── src/
 │       ├── main/java/com/bmb/banking/
-│       │   ├── account/       Account listing
+│       │   ├── account/       Account listing, staff controls, and customer requests
 │       │   ├── api/           Health endpoint and common API errors
 │       │   ├── auth/          Login, sessions, identity, and authorization
 │       │   ├── branch/        Branch listing
@@ -85,15 +87,16 @@ The frontend is intentionally lightweight: it does not use React, Vue, Angular, 
 
 - [`index.html`](../index.html) is the marketing/landing page. Its dialog lets a visitor choose a role, sign in, or submit a customer ID request.
 - [`login.html`](../login.html) is an alternative, simpler login form.
-- [`dashboard.html`](../dashboard.html) contains the dashboard views: overview, transactions, accounts, channels, coordination, security, test runs, and approvals. JavaScript shows or hides views and controls based on the logged-in role.
-- [`css/styles.css`](../css/styles.css) styles all three pages, including smaller-screen layouts.
+- [`dashboard.html`](../dashboard.html) contains overview, transactions, accounts, profile, the local-only Live Demo, account requests, channels, coordination, security, test runs, and approvals. JavaScript shows or hides views and controls based on the logged-in role.
+- [`payment.html`](../payment.html) reviews a transaction before sending it to the internal demo API and offers a downloadable receipt after the result is returned.
+- [`css/styles.css`](../css/styles.css) styles the application pages, including smaller-screen layouts and the square landing-page animation, offset 40px to the right.
 
 The JavaScript is divided by responsibility:
 
 - [`js/api.js`](../js/api.js) is the single place that sends API requests. It adds JSON headers and, when available, the session's `Authorization: Bearer ...` header.
-- [`js/auth.js`](../js/auth.js) saves the signed-in session in browser `sessionStorage`, checks its expiry, and provides helpers used by pages.
+- [`js/auth.js`](../js/auth.js) saves the signed-in session in browser `sessionStorage`, validates and enforces its 30-minute inactivity expiry, and protects dashboard navigation history.
 - [`js/seed-data.js`](../js/seed-data.js) contains frontend display permissions, example role IDs, and labels for the ten dashboard-run test scenarios. It is not the database or a trusted authorization source.
-- [`js/landing.js`](../js/landing.js), [`js/login.js`](../js/login.js), and [`js/dashboard.js`](../js/dashboard.js) attach page-specific event handlers and render data received from the API.
+- [`js/landing.js`](../js/landing.js), [`js/login.js`](../js/login.js), [`js/dashboard.js`](../js/dashboard.js), and [`js/payment.js`](../js/payment.js) attach page-specific behavior. The dashboard Live Demo uses fictional in-memory values and never calls the transaction API.
 - [`js/particles.js`](../js/particles.js) adds visual decoration; it is not part of banking or transaction processing.
 
 The dashboard periodically refreshes the overview while the page is visible. It builds its charts using SVG elements, and it inserts API data into text nodes rather than treating server responses as HTML.
@@ -108,7 +111,7 @@ The package names are **feature areas**, not separate deployable applications:
 |---|---|---|
 | `api` | Common API response/error handling and health check | `HealthController`, `ApiExceptionHandler` |
 | `auth` | Login, session tokens, request identity, role checks, local development seed data | `AuthController`, `AuthService`, `AuthFilter`, `Authorization`, `DevBootstrapData` |
-| `account` | Role-scoped account listing | `AccountController` |
+| `account` | Role-scoped account listing, account controls, and customer block/unblock requests | `AccountController`, `AccountControlController` |
 | `branch` | Branch listing | `BranchController` |
 | `profile` | New customer requests and manager decisions | `ProfileController`, `ProfileService`, `ProfileDtos` |
 | `transaction` | Request validation, financial processing, retries, ledger and audit writes | `TransactionController`, `TransactionService`, `TransactionProcessor` |
@@ -136,6 +139,7 @@ The schema is managed by Flyway. On application startup, Flyway finds numbered S
 - `V1__create_banking_schema.sql` creates the core banking tables and constraints.
 - `V2__restrict_demo_access_and_record_simulations.sql` adjusts profile role constraints and stores test/simulation runs.
 - `V3__five_branch_it_audit_and_security.sql` adjusts role support and adds failure, metrics, and security-event records.
+- `V4__account_controls_and_customer_requests.sql` adds account transaction-block flags, control requests, receive-only/blocked states, and the minimum-balance state constraint.
 
 After a migration has been applied to a database, treat it as an immutable historical change. Add a new numbered migration for a schema change rather than editing an already-applied migration.
 
@@ -147,17 +151,18 @@ The diagram in [`docs/diagrams/er-diagram.svg`](./diagrams/er-diagram.svg) shows
 |---|---|
 | `branches` | The bank's branch identities, names, and locations. |
 | `app_users` | People and staff who can sign in. A user has an ID, email, password hash, role, status, and optional branch. |
-| `bank_accounts` | A customer's account, its branch, current decimal balance, and active/inactive status. |
+| `bank_accounts` | A customer's account, its branch, decimal balance, account status, and transaction-block flag. Status can be active, blocked, or receive-only; inactive remains for legacy records. |
 | `bank_transactions` | The requested operation and its final status, accounts, amount, actor, channel, and timing. |
 | `ledger_entries` | The accounting entries associated with a transaction. A transfer has a debit and a credit entry. |
 | `transaction_audit` | A history of transaction outcomes, including result, worker, duration, and optional reason. |
 | `failed_transactions` | A more focused record of rejected or exceptional processing, with an error category. |
 | `auth_sessions` | A hash of each active login token and its expiry; the original token is not stored here. |
 | `profile_requests` | Customer account requests waiting for approval, including reviewer and decision. |
+| `account_control_requests` | Customer requests to block/unblock an account or its transactions, with staff review history. |
 | `simulation_runs`, `simulation_metrics` | Outcomes and measurements from the app's test/simulation features. |
 | `security_events` | Login and security-check events used for the audit view. |
 
-The schema reinforces important rules with foreign keys, unique keys, and checks—for example, amounts must be positive and an account balance cannot be negative. Java code also checks business rules that need to consider the user, role, account, or transaction type.
+The schema reinforces important rules with foreign keys, unique keys, and checks. An account at or below ₹5,000 must be blocked, inactive, or receive-only. Java code also checks business rules that depend on the user, role, account, or transaction type.
 
 ## 5. How the important user journeys work
 
@@ -167,7 +172,7 @@ The schema reinforces important rules with foreign keys, unique keys, and checks
 2. [`AuthService`](../backend/src/main/java/com/bmb/banking/auth/AuthService.java) looks up an active user by ID or email and verifies the password with Spring Security's BCrypt password encoder.
 3. The server generates a random bearer token and stores only its SHA-256 hash in `auth_sessions`, along with the user and expiry.
 4. The response gives the browser the token, user details, and expiry. [`js/auth.js`](../js/auth.js) keeps that session in `sessionStorage`.
-5. On later API calls, [`AuthFilter`](../backend/src/main/java/com/bmb/banking/auth/AuthFilter.java) hashes the bearer token, looks up a matching unexpired session, and attaches the user identity to the request.
+5. On later API calls, [`AuthFilter`](../backend/src/main/java/com/bmb/banking/auth/AuthFilter.java) hashes the bearer token, looks up a matching unexpired session, refreshes the 30-minute idle expiry, and attaches the user identity to the request.
 
 The frontend's role settings make the interface easier to use, but they are not a security boundary. The backend's `Authorization` checks and role-filtered SQL decide what the user is actually allowed to do.
 
@@ -177,33 +182,37 @@ The frontend's role settings make the interface easier to use, but they are not 
 2. `POST /api/v1/profiles` is allowed without a login so a request can be created.
 3. `ProfileService` checks the branch, checks for duplicate email/pending requests, then stores a `PENDING` request.
 4. A manager views requests through the approvals dashboard and chooses approve or reject.
-5. On approval, the service creates an active customer user and an account in the chosen branch, then returns a generated temporary password in the approval response. On rejection, the request is marked as rejected.
+5. On approval, the service creates an active customer user and a receive-only account with a zero balance, then returns a generated temporary password in the approval response. On rejection, the request is marked as rejected.
 
 ### Making a deposit, withdrawal, or transfer
 
-1. A user submits the transaction form from the dashboard. The browser sends `POST /api/v1/transactions`; it sends a transaction ID and channel as well as type, amount, and relevant account IDs.
+1. A user submits the transaction form from the dashboard and reviews the details on `payment.html`. On confirmation, the browser sends `POST /api/v1/transactions` with a transaction ID, channel, type, amount, and relevant account IDs.
 2. `TransactionController` gets the identity added by `AuthFilter` and checks whether the role may make transactions.
 3. `TransactionService` chooses an ID if needed, computes a request fingerprint, and handles retry/idempotency cases.
-4. `TransactionProcessor` validates the request shape, amount, channel, account status, branch permissions, and customer ownership.
-5. The processor starts a database transaction, inserts the transaction record, locks the involved account rows in sorted account-ID order, and checks balances again.
+4. `TransactionProcessor` validates the request shape, amount, channel, account status, branch permissions, customer ownership, and minimum-balance rules.
+5. The processor starts a database transaction, inserts the transaction record, locks the involved account rows in sorted account-ID order, and checks balances and account states again.
 6. It changes balances and writes ledger/audit records. For a transfer, debit and credit happen in the same database transaction.
-7. The API returns a transaction result. The browser displays a success/rejection message and refreshes the overview.
+7. The API returns a transaction result, including available receiver name and branch code. The payment page displays the result and can download a demo receipt.
 
 Important protections in this path:
 
 - Monetary values use decimal SQL/Java types instead of floating-point arithmetic.
-- A withdrawal/transfer cannot take an account below zero; the balance is checked in code and enforced by SQL.
+- A withdrawal/transfer cannot make an account balance ₹5,000 or lower. Accounts at or below that threshold are blocked from outgoing transfers and withdrawals.
+- Only a Manager can reopen a low-balance account for receiving deposits. When deposits raise the balance above ₹5,000, full access is restored. A receive-only account cannot receive transfers.
+- Customers can request account or transaction blocks/unblocks; a Manager or IT operator can review requests, but only a Manager can approve low-balance reopening. Manager/IT account controls and request decisions are audited.
 - Accounts are locked in a deterministic order to reduce deadlocks when concurrent transfers touch the same accounts.
 - A transaction ID can be safely replayed with the same request: the stored result is returned instead of applying the balance change twice. Reusing the ID for a different request is rejected.
 - Transient database lock contention is retried a limited number of times.
 - Failures and outcomes are recorded in the transaction/audit tables and logged without logging passwords or bearer tokens.
 
+The payment page is an internal demo, not an external payment gateway. There is no configured second-factor delivery or transaction-PIN enrollment. The app does not accept a fixed shared OTP or reuse a login password as a transaction PIN.
+
 ### Role differences
 
 The seeded application has three active roles:
 
-- **Manager** — can work with branch/customer operations, make transactions, approve customer requests, run simulations and test cases, and inspect security information.
-- **IT** — can inspect coordinated branch activity, run operations/security views and test cases, but cannot post financial transactions.
+- **Manager** — can work with branch/customer operations, manage account status, enable receive-only access, make transactions, approve customer requests, run simulations and test cases, and inspect security information.
+- **IT** — can inspect coordinated branch activity, block/unblock accounts, run security/audit views and test cases, but cannot post financial transactions or enable receive-only access.
 - **Customer** — can view their own account and history and use customer-allowed channels (`INTERNET` or `MOBILE`). They cannot see staff-only views.
 
 These are enforced twice for different reasons: the frontend hides irrelevant controls, while backend authorization and database filters enforce the actual access rules.
@@ -217,7 +226,8 @@ All API routes use the `/api/v1` prefix. The exact controller mappings are in th
 | Health and branches | `GET /health`, `GET /branches` | Check application/database health and list branches. |
 | Authentication | `POST /auth/login`, `POST /auth/logout` | Start or revoke a session. |
 | Customer requests | `POST /profiles`, `GET /profiles`, `POST /profiles/{id}/decision` | Submit a request and let a manager review it. |
-| Accounts | `GET /accounts` | Return accounts filtered by the current role and optional branch. |
+| Accounts | `GET /accounts`, `POST /accounts/{id}/status` | Read role-scoped account details; managers/IT can block/unblock accounts. Only managers can enable receive-only access. |
+| Account requests | `POST /accounts/{id}/requests`, `GET /accounts/requests`, `POST /accounts/requests/{id}/decision` | Customers request account or transaction controls; staff review them. |
 | Transactions | `GET /transactions`, `POST /transactions` | Search history or execute a financial operation. |
 | Dashboard | `GET /dashboard/summary`, `GET /dashboard/cashflow` | Return metrics used by dashboard cards. |
 | Coordination/simulations | `GET /coordination/overview`, `POST /simulations/...` | Show branch setup and run benchmark workloads. |
@@ -236,7 +246,24 @@ Most API endpoints require a bearer token. Health, branch listing, login, and ne
 - [`backend/Dockerfile`](../backend/Dockerfile) builds the executable JAR with Maven and runs it in a Java runtime container. Its build image uses Java 17; its runtime image is Java 25. Newer Java runtimes can run Java 17 bytecode.
 - [`.env.example`](../.env.example) lists the local environment settings to provide. Keep real passwords in environment variables or a local ignored `.env`; do not commit them.
 
+### Sign-in sessions and troubleshooting
+
+The backend stores only a hash of each session token. Session creation and
+renewal calculate the expiry from the database clock, and protected requests
+validate against that same clock. The persisted expiry is sent to the browser
+so its client-side timer follows the server session. This avoids rejecting a
+new session when the application and database clocks differ.
+
+If sign-in succeeds but the first protected API request is rejected, restart
+the backend after rebuilding so it loads the current authentication code. A
+healthy `/api/v1/health` response confirms API/database connectivity, not the
+validity of a particular user's credentials or session. Existing seeded
+accounts keep their stored password hashes unless a local one-time reset is
+explicitly enabled; `BMB_BOOTSTRAP_PASSWORD` alone does not reset them.
+
 For safe local setup and commands, use [`LOCAL-DEVELOPMENT.md`](../LOCAL-DEVELOPMENT.md) or [`README.md`](../README.md). This guide deliberately does not reproduce local credentials.
+
+PAN/Aadhaar are not collected or stored, and this demo has no configured IFSC values. Use only synthetic data. The dashboard Live Demo requires a normal sign-in but performs its actions only in browser-local virtual state; it does not call the transaction API.
 
 In non-production mode, [`DevBootstrapData`](../backend/src/main/java/com/bmb/banking/auth/DevBootstrapData.java) creates the five sample branches, staff, and customer accounts. On an empty database, it requires the local bootstrap password to be supplied through the environment. This seed component is disabled under the `prod` Spring profile.
 
@@ -244,9 +271,9 @@ The Docker build currently copies the HTML pages, CSS, and JavaScript into its b
 
 ## 8. Tests and supporting material
 
-- **Java integration tests:** `backend/src/test/java/` exercises authentication, profiles, branch/account scope, transactions, simulations, and transaction safety. Run with Maven using the command in `README.md`.
+- **Java integration tests:** `backend/src/test/java/` exercises authentication, profiles, branch/account scope, account-control requests, minimum-balance rules, transactions, simulations, and transaction safety. Run with Maven using the command in `README.md`.
 - **Built-in test console:** the dashboard can ask the backend to run ten scenarios (concurrency, replay/idempotency, negative balance prevention, atomicity, and audit completeness, among others). These are application features, not a replacement for the Java test suite.
-- **Browser end-to-end tests:** `e2e/tests/` uses Playwright to drive a real browser through login, profile approval, transactions, and responsive layouts. `e2e/README.md` explains how to start it against an isolated in-memory H2 database.
+- **Browser end-to-end tests:** `e2e/tests/` uses Playwright to drive a real browser through login, profile approval, payment review, demo simulation, transactions, and responsive layouts. `e2e/README.md` explains how to start it against an isolated in-memory H2 database.
 - **Reports and diagrams:** `backend/src/main/resources/reports.sql` has reporting queries. `docs/diagrams/architecture.svg` and `docs/diagrams/er-diagram.svg` are visual references.
 - **Evidence:** `evidence/assignment-validation/` contains saved validation reports and sample measurements. It is supporting evidence, not application runtime code.
 

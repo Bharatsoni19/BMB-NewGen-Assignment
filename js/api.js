@@ -21,11 +21,16 @@ window.BMB_API = (function () {
     if (!response.ok) {
       if (response.status === 401 && session && window.BMB_AUTH) {
         window.BMB_AUTH.clear();
-        if (window.location.pathname.endsWith("dashboard.html")) {
-          window.location.href = "index.html";
+        if (["dashboard.html", "payment.html"]
+          .some(page => window.location.pathname.endsWith(page))) {
+          window.BMB_AUTH.setNotice("Your sign-in session could not be verified by the server. Please sign in again.");
+          window.location.replace("index.html");
         }
       }
       throw new Error(data && data.message ? data.message : `Request failed (${response.status})`);
+    }
+    if (window.BMB_AUTH) {
+      window.BMB_AUTH.extendSession(response.headers.get("X-Session-Expires-At"));
     }
     return data;
   }
@@ -35,7 +40,11 @@ window.BMB_API = (function () {
       method: "POST",
       body: { identity, password }
     }),
-    logout: () => request("/auth/logout", { method: "POST" }),
+    logout: (token, signal) => request("/auth/logout", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal
+    }),
     branches: () => request("/branches"),
     submitProfile: (profile) => request("/profiles", { method: "POST", body: profile }),
     pendingProfiles: (status = "PENDING") => request(`/profiles?status=${encodeURIComponent(status)}`),
@@ -48,6 +57,22 @@ window.BMB_API = (function () {
       if (branchId) params.set("branchId", branchId);
       return request(`/accounts?${params.toString()}`);
     },
+    updateAccountStatus: (accountId, status) => request(`/accounts/${encodeURIComponent(accountId)}/status`, {
+      method: "POST",
+      body: { status }
+    }),
+    submitAccountControlRequest: (accountId, requestType, reason) =>
+      request(`/accounts/${encodeURIComponent(accountId)}/requests`, {
+        method: "POST",
+        body: { requestType, reason }
+      }),
+    accountControlRequests: (status = "PENDING") =>
+      request(`/accounts/requests?status=${encodeURIComponent(status)}`),
+    decideAccountControlRequest: (requestId, decision) =>
+      request(`/accounts/requests/${encodeURIComponent(requestId)}/decision`, {
+        method: "POST",
+        body: { decision }
+      }),
     transactions: (limit = 100, filters = {}) => {
       const params = new URLSearchParams({ limit: String(limit) });
       if (filters.search) params.set("search", filters.search);
