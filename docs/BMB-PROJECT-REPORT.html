@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BMB Banking System | Project Report</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #52627a;
+      --blue: #165d9c;
+      --cyan: #0e91a8;
+      --pale: #edf5fb;
+      --line: #d7e1eb;
+      --green: #18764b;
+      --amber: #9b5b00;
+      --red: #a63c3c;
+    }
+
+    * { box-sizing: border-box; }
+    html { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); }
+    body { margin: 0; background: #e9eef4; font-size: 10pt; line-height: 1.48; }
+    main { max-width: 930px; margin: 24px auto; background: #fff; box-shadow: 0 12px 40px #1c34451a; }
+    article { padding: 18mm 17mm 17mm; }
+    h1, h2, h3 { line-height: 1.2; margin: 0 0 10px; }
+    h1 { font-size: 28pt; letter-spacing: -.5px; }
+    h2 { margin-top: 24px; padding-bottom: 7px; border-bottom: 2px solid var(--line); font-size: 17pt; color: var(--blue); }
+    h3 { margin-top: 16px; font-size: 12pt; color: #234264; }
+    p { margin: 7px 0 10px; }
+    ul, ol { margin: 6px 0 11px; padding-left: 22px; }
+    li { margin: 3px 0; }
+    a { color: var(--blue); text-decoration: none; }
+    strong { color: #203a58; }
+    code { font: 9pt Consolas, "Courier New", monospace; color: #15466e; overflow-wrap: anywhere; }
+    .cover {
+      min-height: 255mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24mm 22mm 20mm;
+      color: #fff;
+      background: linear-gradient(145deg, #102d50 0%, #145b92 58%, #0c8b9b 100%);
+      page-break-after: always;
+    }
+    .cover h1, .cover h2, .cover strong { color: #fff; border: 0; }
+    .cover h1 { max-width: 620px; font-size: 38pt; }
+    .cover h2 { margin: 0; font-size: 18pt; font-weight: 400; opacity: .9; }
+    .cover p { max-width: 560px; font-size: 13pt; opacity: .94; }
+    .eyebrow { font-size: 10pt; letter-spacing: 2px; text-transform: uppercase; opacity: .82; }
+    .cover-meta { padding-top: 12px; border-top: 1px solid #ffffff70; font-size: 10pt; }
+    .badge { display: inline-block; padding: 5px 10px; border: 1px solid #ffffff70; border-radius: 20px; font-size: 9pt; }
+    .lead { font-size: 12pt; color: var(--muted); }
+    .callout { margin: 12px 0; padding: 11px 14px; border-left: 4px solid var(--cyan); background: var(--pale); }
+    .warning { border-left-color: #d18a26; background: #fff6e8; }
+    .success { border-left-color: #31a16c; background: #eef9f3; }
+    .small { color: var(--muted); font-size: 8.5pt; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+    .card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; }
+    .card h3 { margin: 0 0 5px; }
+    .metric { color: var(--blue); font-size: 20pt; font-weight: 700; }
+    table { width: 100%; margin: 10px 0 15px; border-collapse: collapse; font-size: 9pt; }
+    th { padding: 8px; text-align: left; color: #fff; background: #1d5685; }
+    td { padding: 7px 8px; vertical-align: top; border-bottom: 1px solid var(--line); }
+    tr:nth-child(even) td { background: #f5f8fb; }
+    .diagram { margin: 13px 0; padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; }
+    .flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; }
+    .flow span { padding: 8px 10px; border: 1px solid #b9d1e5; border-radius: 6px; background: #edf5fb; text-align: center; }
+    .flow b { color: var(--cyan); }
+    .bar-row { display: grid; grid-template-columns: 58px 1fr 72px; align-items: center; gap: 8px; margin: 7px 0; }
+    .bar { height: 13px; background: #e7eef5; border-radius: 10px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: linear-gradient(90deg, #1680b3, #27a99b); }
+    .toc { columns: 2; column-gap: 30px; }
+    .toc li { break-inside: avoid; }
+    .page-break { page-break-before: always; }
+    .end-card { padding: 16px; border-radius: 8px; color: #fff; background: #163d62; }
+    .end-card h2 { margin-top: 0; color: #fff; border-color: #ffffff60; }
+    @page { size: A4; margin: 15mm 15mm 17mm; }
+    @media print {
+      body { background: #fff; font-size: 9.5pt; }
+      main { max-width: none; margin: 0; box-shadow: none; }
+      article { padding: 0; }
+      .cover { min-height: 267mm; margin: -15mm -15mm -17mm; padding: 23mm 22mm; }
+      h2 { page-break-after: avoid; }
+      h3 { page-break-after: avoid; }
+      table, .card, .callout, .diagram { page-break-inside: avoid; }
+      a { color: inherit; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="cover">
+    <div>
+      <div class="eyebrow">End-to-end project guide · Viva and presentation edition</div>
+      <div style="height:34mm"></div>
+      <span class="badge">BMB Banking Transaction System</span>
+      <h1>Project Report</h1>
+      <h2>Architecture · Features · Data · Security · Concurrency · Testing · Performance</h2>
+      <p>A source-grounded explanation of how the application is structured, how banking workflows run, and what the available validation evidence does—and does not—prove.</p>
+    </div>
+    <div class="cover-meta">
+      <p><strong>Prepared:</strong> 04 December 2026</p>
+      <p><strong>Evidence cutoff:</strong> 01 December 2026 validation records</p>
+      <p><strong>Project type:</strong> Educational/demo banking application; not a production banking or payment platform</p>
+    </div>
+  </section>
+
+  <article>
+    <h2>How to use this report</h2>
+    <p class="lead">This report is designed to help explain the project in a viva and build a presentation. It separates implemented behavior from test evidence and known gaps so performance or security claims stay accurate.</p>
+    <div class="callout warning"><strong>Important scope:</strong> This is a demonstration system. Its payment review and receipt are internal flows; it is not connected to a bank, card network, or external payment gateway. Use synthetic data only.</div>
+    <h3>Contents</h3>
+    <ol class="toc">
+      <li>Project at a glance</li>
+      <li>Architecture and technology</li>
+      <li>Features and user roles</li>
+      <li>End-to-end request flows</li>
+      <li>Data model and integrity</li>
+      <li>Security and audit design</li>
+      <li>Threading and worker-pool design</li>
+      <li>Measured performance</li>
+      <li>Test strategy and cases</li>
+      <li>Validation status and limitations</li>
+      <li>How to run and explore</li>
+      <li>Presentation outline and viva questions</li>
+    </ol>
+
+    <h2>1. Project at a glance</h2>
+    <p><strong>BMB Banking Transaction System</strong> is a browser-based demonstration of account operations and transaction processing. It combines static HTML/CSS/JavaScript pages, a Java Spring Boot REST API, and a relational database. In the packaged setup, Spring Boot serves both the browser files and API.</p>
+    <div class="grid">
+      <div class="card"><div class="metric">5</div><strong>Coordinated demo branches</strong><br>Mumbai, Delhi, Bengaluru, Hyderabad, Chennai</div>
+      <div class="card"><div class="metric">100</div><strong>Seeded demo customers</strong><br>20 per branch on non-production startup</div>
+      <div class="card"><div class="metric">3 + 1</div><strong>Staff topology</strong><br>Three IT operators and one manager coordinator</div>
+      <div class="card"><div class="metric">3</div><strong>Transaction types</strong><br>Deposit, withdrawal, and transfer</div>
+    </div>
+    <p>The main educational goals are to demonstrate role-scoped access, transaction integrity, idempotent retries, audit records, account controls, and bounded concurrent workloads.</p>
+    <div class="callout"><strong>One-sentence viva answer:</strong> “BMB is a Spring Boot and MySQL-backed banking demo with a lightweight browser UI, role-based account workflows, transactional deposit/withdrawal/transfer processing, and test/simulation tools for integrity and concurrency.”</div>
+
+    <h2>2. Architecture and technology</h2>
+    <div class="diagram">
+      <div class="flow">
+        <span>Customer / Manager / IT<br><small>Browser</small></span><b>→</b>
+        <span>HTML · CSS · JavaScript<br><small>Pages + fetch API client</small></span><b>→</b>
+        <span>HTTP JSON<br><small>/api/v1</small></span><b>→</b>
+        <span>Spring Boot MVC<br><small>Controllers · Services · Filters</small></span><b>→</b>
+        <span>JdbcTemplate + Flyway<br><small>SQL and schema migrations</small></span><b>→</b>
+        <span>MySQL 8<br><small>Persistent records</small></span>
+      </div>
+      <p class="small">The browser never connects directly to the database. Test runs use an isolated in-memory H2 database in MySQL compatibility mode; this is not identical to validating against MySQL.</p>
+    </div>
+    <table>
+      <thead><tr><th>Layer</th><th>Implementation</th><th>Responsibilities</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend</td><td>Plain HTML, CSS, browser JavaScript, SVG</td><td>Landing/login, dashboard, payment review, visualizations, and API calls. No React/Vue/Angular bundle.</td></tr>
+        <tr><td>Backend</td><td>Java 17 bytecode target; Spring Boot 4.0.9; Spring MVC</td><td>Authentication, authorization, business rules, transaction processing, auditing, simulations, REST responses.</td></tr>
+        <tr><td>Persistence</td><td>Spring JdbcTemplate; Flyway; MySQL Connector/J</td><td>Explicit SQL, row mapping, database transaction boundaries, schema evolution.</td></tr>
+        <tr><td>Testing</td><td>JUnit/Spring test dependencies, H2, Playwright</td><td>Backend integration tests, optional load test, browser end-to-end tests.</td></tr>
+        <tr><td>Local deployment</td><td>Docker Compose, MySQL 8.4, backend container</td><td>Local two-service stack. Container/MySQL validation was not part of the latest recorded run.</td></tr>
+      </tbody>
+    </table>
+    <h3>Repository map</h3>
+    <ul>
+      <li><code>index.html</code>, <code>login.html</code>, <code>dashboard.html</code>, <code>payment.html</code>: four browser pages.</li>
+      <li><code>js/api.js</code>, <code>auth.js</code>, <code>dashboard.js</code>, and page-specific scripts: client requests, session UX, and view behavior.</li>
+      <li><code>backend/src/main/java/com/bmb/banking/</code>: feature packages for auth, accounts, profile, transactions, security, simulation, and test console.</li>
+      <li><code>backend/src/main/resources/db/migration/</code>: four versioned SQL migrations; <code>application.yml</code> and <code>logback-spring.xml</code>: runtime configuration.</li>
+      <li><code>backend/src/test/java/</code> and <code>e2e/tests/</code>: Java integration and browser-driven tests.</li>
+      <li><code>docs/diagrams/</code> and <code>evidence/assignment-validation/</code>: diagrams and saved validation evidence.</li>
+    </ul>
+
+    <h2>3. Features and user roles</h2>
+    <table>
+      <thead><tr><th>Feature</th><th>What the application does</th></tr></thead>
+      <tbody>
+        <tr><td>Login and session</td><td>Accepts user ID/email and password; issues a bearer token; stores only its SHA-256 hash in the database; supports logout and 30-minute inactivity expiry.</td></tr>
+        <tr><td>Customer onboarding</td><td>Accepts a customer profile request; a manager reviews it; approval creates customer access and a receive-only account.</td></tr>
+        <tr><td>Account access and controls</td><td>Scopes account views by customer/staff role; supports staff block/unblock and customer control requests with review.</td></tr>
+        <tr><td>Financial operations</td><td>Processes deposits, withdrawals, and transfers, including ownership, status, channel, balance, and branch checks.</td></tr>
+        <tr><td>Branch coordination</td><td>Shows a five-branch overview, active staff/customer topology, and simulation metrics.</td></tr>
+        <tr><td>Security and audit console</td><td>Runs integrity checks SEC-01–SEC-08; exposes security events, failed transactions, and audit history to authorized staff.</td></tr>
+        <tr><td>Built-in test console</td><td>Runs ten isolated banking scenarios, stores run results, and displays pass/fail history.</td></tr>
+        <tr><td>Live Demo and receipt</td><td>Live Demo is local-only fictional browser activity. The payment review and downloadable receipt are internal demo flows, not a payment provider.</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Role</th><th>Typical scope</th><th>Important restrictions</th></tr></thead>
+      <tbody>
+        <tr><td>Customer</td><td>Own account and transaction history; customer block/unblock requests; INTERNET/MOBILE channels.</td><td>Cannot access staff-wide data or staff-only tools; backend enforces account ownership.</td></tr>
+        <tr><td>Manager</td><td>Branch/customer administration, approvals, transactions, account controls, simulations and test console.</td><td>Branch/data scopes are checked server-side; low-balance reopening is manager-only.</td></tr>
+        <tr><td>IT operator</td><td>Coordinated account visibility, account controls, audit/security views, tests and simulations.</td><td>Cannot post financial transactions or enable receive-only reopening.</td></tr>
+      </tbody>
+    </table>
+    <p class="small">The browser hides controls for usability, but frontend visibility is not an authorization boundary. Server-side filters and role/ownership checks are authoritative.</p>
+
+    <h2>4. End-to-end request flows</h2>
+    <h3>Sign-in and authenticated request</h3>
+    <ol>
+      <li>The browser submits identity and password to <code>POST /api/v1/auth/login</code>.</li>
+      <li><code>AuthService</code> verifies the password with BCrypt and issues a random bearer token.</li>
+      <li>The server stores the token hash and expiry; the browser keeps the returned session in <code>sessionStorage</code>.</li>
+      <li><code>AuthFilter</code> hashes a bearer token on later requests, checks its persisted session and expiry, then attaches the authenticated user to the request.</li>
+      <li>Controller/service authorization and SQL record scoping decide whether that role can read or change the requested data.</li>
+    </ol>
+    <h3>Transaction (deposit, withdrawal, transfer)</h3>
+    <div class="diagram">
+      <div class="flow">
+        <span>Form + review page</span><b>→</b><span>TransactionController</span><b>→</b>
+        <span>TransactionService<br><small>idempotency/fingerprint</small></span><b>→</b>
+        <span>TransactionProcessor<br><small>validation + business rules</small></span><b>→</b>
+        <span>SQL transaction<br><small>lock → balance → ledger → audit</small></span><b>→</b><span>Result + receipt</span>
+      </div>
+    </div>
+    <ol>
+      <li>The user reviews details on the payment page; confirmation sends a transaction request to the API.</li>
+      <li>Backend checks role, ownership/branch scope, operation type, amount, channel, account status, idempotency, and minimum-balance policy.</li>
+      <li>Within a database transaction, account rows are locked in sorted account-ID order and balances are rechecked.</li>
+      <li>Balance changes and ledger/audit records commit together. A transfer's debit and credit are atomic.</li>
+      <li>The API returns the outcome. The UI shows the result and can create a demo receipt.</li>
+    </ol>
+    <div class="callout"><strong>Balance rule:</strong> A withdrawal or transfer may not leave an account at or below ₹5,000. Such accounts are blocked from outgoing operations; a manager can allow receive-only deposits, and full access returns after the balance rises above the threshold.</div>
+    <h3>Customer onboarding</h3>
+    <p>A visitor submits a profile request → server validates the branch and duplicate/pending request conditions → request enters a pending queue → manager approves or rejects → approval creates a customer user and receive-only account, while the decision is recorded.</p>
+
+    <h2>5. Data model and integrity</h2>
+    <table>
+      <thead><tr><th>Table family</th><th>Purpose</th><th>Integrity role</th></tr></thead>
+      <tbody>
+        <tr><td>branches, app_users, bank_accounts</td><td>Organization, identity/role, ownership, balance and account state.</td><td>Foreign keys and check constraints; minimum-balance state policy.</td></tr>
+        <tr><td>bank_transactions, ledger_entries</td><td>Transaction request/result and debit/credit accounting entries.</td><td>Positive amount/type/status checks; transfer entries persist with balance changes.</td></tr>
+        <tr><td>transaction_audit, failed_transactions</td><td>Outcome trail and focused rejected/failure records.</td><td>Supports review, diagnosis, and audit completeness checks.</td></tr>
+        <tr><td>auth_sessions</td><td>Hashed bearer-session identifiers and expiries.</td><td>Original token is not stored as the session key.</td></tr>
+        <tr><td>profile_requests, account_control_requests</td><td>Customer requests and staff decisions.</td><td>Reviewer and requester references plus constrained statuses.</td></tr>
+        <tr><td>simulation_runs, simulation_metrics, security_events</td><td>Test results, worker/latency metrics, and security event history.</td><td>Evidence for staff review and repeatable demos.</td></tr>
+      </tbody>
+    </table>
+    <p>Flyway applies <code>V1</code>–<code>V4</code> in order. Applied migrations should be treated as immutable; new schema changes belong in a new numbered migration. Money is represented with decimal values rather than binary floating-point.</p>
+
+    <h2>6. Security and audit design</h2>
+    <ul>
+      <li><strong>Password/session:</strong> BCrypt password verification; random bearer tokens; only SHA-256 token hashes are persisted; idle expiry is 30 minutes and uses the database clock.</li>
+      <li><strong>Authorization:</strong> Server checks the role, branch scope, and customer ownership. UI role flags are not trusted as access control.</li>
+      <li><strong>Transaction correctness:</strong> Sorted row locks reduce deadlocks for opposing transfers; database transactions keep debit/credit and ledger updates atomic; duplicate request IDs are idempotent only for matching payloads.</li>
+      <li><strong>HTTP controls:</strong> Security headers include a restrictive CSP, frame denial, content-type sniffing protection, and no-store behavior. Rate limits are applied to selected endpoints.</li>
+      <li><strong>Audit/logging:</strong> Outcomes and failures are persisted; SLF4J/Logback records transaction context without intentionally logging credentials or bearer tokens.</li>
+      <li><strong>Privacy scope:</strong> PAN/Aadhaar are not collected; this demo has no configured IFSC or external transaction second-factor delivery.</li>
+    </ul>
+    <div class="callout warning"><strong>Not a production security certification:</strong> The recorded validation flags MySQL TLS/transport security, production secret management, public profile-request abuse controls, and full production operations for follow-up. The dependency scan used an OSV fallback and is not a complete security audit.</div>
+
+    <h2>7. Threading and worker-pool design</h2>
+    <p>There are two distinct concurrency topics: ordinary HTTP request handling by the web server and explicit worker pools created by the application's simulations/tests. The repository explicitly configures the latter; <code>application.yml</code> does not set custom server request-thread-pool limits.</p>
+    <h3>Benchmark worker pool</h3>
+    <ul>
+      <li>Implementation: <code>SimulationService.runThreadsBenchmark</code>.</li>
+      <li>Worker levels: fixed pools of 1, 5, 10, and 20 threads; each level runs the requested transaction count (clamped to 100–50,000).</li>
+      <li>Workload: transfers among five dedicated <code>SIMB0*</code> benchmark accounts. The simulation checks that their combined starting balance of ₹500,000 is conserved.</li>
+      <li>Scheduling: <code>ExecutorCompletionService</code> receives completed outcomes; at most <code>workers × 8</code> requests are in flight, avoiding an unbounded submitted-task backlog.</li>
+      <li>Results: elapsed time, TPS, average/max transaction duration, success/rejected/failed counts, and summary are saved in <code>simulation_metrics</code>.</li>
+    </ul>
+    <h3>Five-branch coordination simulation</h3>
+    <ul>
+      <li>Implementation: <code>SimulationService.runFiveBranchCoordination</code>; requested workers are clamped to 1–20 and transaction count to 100–5,000.</li>
+      <li>Uses up to 100 active demo customer accounts across five branches, mixed operations, and a deliberate overdraw probe.</li>
+      <li>Limits in-flight tasks to approximately <code>workers × 6</code>, records worker/latency metrics, verifies total funds, checks idempotent replay, then runs security checks.</li>
+      <li><strong>Operational caution:</strong> This endpoint executes operations on demo customer accounts. Run it only against disposable/demo data; total funds can be conserved while individual balances change.</li>
+    </ul>
+    <h3>Test console concurrency</h3>
+    <ul>
+      <li><code>TestService.runAll</code> runs TC01–TC10 sequentially; concurrency is created inside specific cases.</li>
+      <li>TC01 and TC07 use two workers for competing withdrawals/opposing transfers.</li>
+      <li>TC09 uses a fixed pool of 10 workers for 5,000 operations and a 60-second task timeout.</li>
+      <li>Workers are shut down in <code>finally</code> blocks; TC09 also waits briefly for termination.</li>
+    </ul>
+    <p class="small">These executor pools are workload generators for controlled demonstrations; they are not a claim that the application uses a custom global asynchronous transaction engine.</p>
+
+    <h2>8. Measured performance</h2>
+    <p>The opt-in Java load test is <code>TransactionLoadIntegrationTest</code>. It performs 50,000 one-cent deposits per worker configuration on an isolated H2 database in MySQL compatibility mode, using a fresh zero-balance test account for each run. Each row asserts zero failures and a final ₹500.00 balance.</p>
+    <table>
+      <thead><tr><th>Workers</th><th>Transactions</th><th>Success / failures</th><th>Elapsed</th><th>TPS</th><th>Avg DB duration</th><th>Max DB duration</th><th>Final balance</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>50,000</td><td>50,000 / 0</td><td>32,569 ms</td><td>1,535</td><td>0.03 ms</td><td>41 ms</td><td>₹500.00</td></tr>
+        <tr><td>5</td><td>50,000</td><td>50,000 / 0</td><td>28,320 ms</td><td>1,765</td><td>1.84 ms</td><td>58 ms</td><td>₹500.00</td></tr>
+        <tr><td>10</td><td>50,000</td><td>50,000 / 0</td><td>26,969 ms</td><td>1,853</td><td>4.44 ms</td><td>81 ms</td><td>₹500.00</td></tr>
+        <tr><td>20</td><td>50,000</td><td>50,000 / 0</td><td>17,836 ms</td><td>2,803</td><td>6.28 ms</td><td>177 ms</td><td>₹500.00</td></tr>
+      </tbody>
+    </table>
+    <div class="diagram">
+      <strong>Observed throughput (transactions/second)</strong>
+      <div class="bar-row"><span>1 worker</span><div class="bar"><i style="width:54.8%"></i></div><b>1,535</b></div>
+      <div class="bar-row"><span>5 workers</span><div class="bar"><i style="width:63.0%"></i></div><b>1,765</b></div>
+      <div class="bar-row"><span>10 workers</span><div class="bar"><i style="width:66.1%"></i></div><b>1,853</b></div>
+      <div class="bar-row"><span>20 workers</span><div class="bar"><i style="width:100%"></i></div><b>2,803</b></div>
+      <p class="small">Relative bars use the maximum measured row as 100%; this is one recorded local H2 run.</p>
+    </div>
+    <div class="callout warning"><strong>Interpretation:</strong> The recorded 20-worker throughput is about 1.83× the 1-worker result in this run, not a general scaling guarantee. H2 is not MySQL; hardware/environment details are not part of the evidence. The report notes run-to-run variability. Do not present these as production TPS, MySQL benchmarks, or an SLA.</div>
+
+    <h2>9. Test strategy and cases</h2>
+    <p>Three layers provide different evidence: backend integration tests exercise Spring/API/database behavior; the built-in test console demonstrates named business invariants and persists their results; Playwright tests exercise selected journeys in a browser.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Scenario</th><th>Invariant checked</th></tr></thead>
+      <tbody>
+        <tr><td>TC01</td><td>Concurrent withdrawal safety</td><td>Competing withdrawals cannot make the balance negative or violate the configured minimum.</td></tr>
+        <tr><td>TC02</td><td>Idempotency check</td><td>Retrying the same transaction ID and payload applies the change once.</td></tr>
+        <tr><td>TC03</td><td>Negative-balance prevention</td><td>Overdraw is rejected without changing the balance.</td></tr>
+        <tr><td>TC04</td><td>Transfer atomicity</td><td>Debit, credit, and both ledger entries complete together.</td></tr>
+        <tr><td>TC05</td><td>Duplicate ID mismatch</td><td>Same ID with a different payload is rejected (HTTP 409) with no second effect.</td></tr>
+        <tr><td>TC06</td><td>Inactive account rejection</td><td>Inactive account operation is rejected without a balance change.</td></tr>
+        <tr><td>TC07</td><td>Deadlock-free transfer ordering</td><td>Opposing transfers complete with total balance preserved.</td></tr>
+        <tr><td>TC08</td><td>Audit completeness</td><td>A rejected transaction has its corresponding audit event.</td></tr>
+        <tr><td>TC09</td><td>High-volume 5k batch</td><td>5,000 mixed operations on 10 workers finish within the test timeout with expected balance.</td></tr>
+        <tr><td>TC10</td><td>Rollback on mid-failure</td><td>An injected failure rolls back both monetary updates.</td></tr>
+      </tbody>
+    </table>
+    <h3>Recorded validation snapshot (01 December 2026)</h3>
+    <ul>
+      <li>Backend <code>mvn clean test -q</code>: exit code 0; 16 tests, 15 passed, 0 failed, 0 errors, 1 opt-in load test skipped; production and test sources compiled.</li>
+      <li>Opt-in 50k load test: 50,000 deposits at each of 1/5/10/20 workers; 200,000 total, zero failures, expected balances.</li>
+      <li>Browser suite: previous Chromium 6/6 and Edge 6/6, but these were before the Spring Boot 4 migration; not rerun in the latest evidence.</li>
+      <li>Java dependency scan: primary scanner unavailable; OSV fallback queried 97 resolved Maven dependencies and returned zero advisories. This is best-effort only.</li>
+    </ul>
+
+    <h2>10. Validation status and limitations</h2>
+    <table>
+      <thead><tr><th>Area</th><th>Recorded status</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Spring application / backend tests</td><td><span style="color:var(--green)">PASS</span></td><td>Test context on Spring Boot 4.0.9, Java 25.0.5.1, isolated H2; 15 pass, one opt-in skipped.</td></tr>
+        <tr><td>Opt-in transaction load</td><td><span style="color:var(--green)">PASS</span></td><td>200,000 H2 operations across four pool sizes; zero failures.</td></tr>
+        <tr><td>Current browser E2E after Boot 4</td><td><span style="color:var(--amber)">NOT RUN</span></td><td>Prior 6/6 Chromium and 6/6 Edge results predate the dependency migration.</td></tr>
+        <tr><td>MySQL + Docker validation</td><td><span style="color:var(--amber)">NOT RUN</span></td><td>Docker was unavailable; H2 cannot verify MySQL locking, migration behavior, TLS, or query plans.</td></tr>
+        <tr><td>Security/dependency review</td><td><span style="color:var(--amber)">LIMITED</span></td><td>OSV fallback only; production TLS/secrets, public onboarding abuse controls, and operational security need follow-up.</td></tr>
+      </tbody>
+    </table>
+    <p>These are evidence limits, not claims that the application is broken. A production-readiness decision requires a MySQL-backed integration run, post-upgrade browser E2E, deployment/security review, and environment-specific performance testing.</p>
+
+    <h2>11. How to run and explore</h2>
+    <p>Use Java 17+ and Maven 3.9+ for the local backend, or Docker Compose with Docker Desktop and MySQL 8+. Configure passwords using environment variables or a local ignored <code>.env</code>; do not use or publish credentials from a report.</p>
+    <h3>Suggested exploration sequence</h3>
+    <ol>
+      <li>Read <code>README.md</code> and <code>LOCAL-DEVELOPMENT.md</code> for local prerequisites and safe setup.</li>
+      <li>Open <code>index.html</code>, then follow <code>js/landing.js</code> and <code>js/api.js</code>.</li>
+      <li>Trace login through <code>AuthController</code>, <code>AuthService</code>, and <code>AuthFilter</code>.</li>
+      <li>Trace a transaction through <code>TransactionController</code> → <code>TransactionService</code> → <code>TransactionProcessor</code>.</li>
+      <li>Read the SQL migrations and the integration tests; compare them with the ER diagram.</li>
+      <li>Run the Java suite with <code>mvn -f backend/pom.xml clean test</code>. Use the documented Playwright setup with an isolated H2 backend for browser tests.</li>
+    </ol>
+    <div class="callout warning"><strong>Simulation safety:</strong> Use disposable test data. The branch-coordination simulation runs operations over active demo accounts; it verifies aggregate conservation but can alter individual account balances.</div>
+
+    <h2>12. Viva and PPT outline</h2>
+    <table>
+      <thead><tr><th>Slide</th><th>Recommended content</th></tr></thead>
+      <tbody>
+        <tr><td>1. Title and problem</td><td>BMB Banking Transaction System; demonstrate safe, auditable banking workflows for multiple roles/branches.</td></tr>
+        <tr><td>2. Goals and scope</td><td>Operations, role access, concurrency correctness, audit, simulation; clearly state educational/demo scope.</td></tr>
+        <tr><td>3. Architecture</td><td>Browser → REST API → services/JDBC → MySQL; mention Flyway and Docker Compose.</td></tr>
+        <tr><td>4. Features and roles</td><td>Customer, Manager, IT capabilities and enforcement boundaries.</td></tr>
+        <tr><td>5. Transaction sequence</td><td>Review → validation → idempotency → row locks → atomic balance/ledger/audit updates → result.</td></tr>
+        <tr><td>6. Data model and integrity</td><td>Users/accounts/transactions/ledger/sessions/audits; constraints and ₹5,000 policy.</td></tr>
+        <tr><td>7. Security controls</td><td>BCrypt, hashed tokens, expiry, server-side authorization, headers, rate limiting, audit.</td></tr>
+        <tr><td>8. Threads and worker pool</td><td>Fixed pools 1/5/10/20, bounded in-flight tasks, deterministic locking, fund conservation.</td></tr>
+        <tr><td>9. Testing and performance</td><td>TC01–TC10 coverage; 50k H2 measurements; explicitly label data as local and non-production.</td></tr>
+        <tr><td>10. Limitations and conclusion</td><td>MySQL/Docker and post-migration E2E not rerun; next steps and learning outcomes.</td></tr>
+      </tbody>
+    </table>
+    <h3>Likely viva questions: short, evidence-based answers</h3>
+    <ul>
+      <li><strong>Why use row locks?</strong> To serialize conflicting account updates and avoid lost updates; accounts are locked in sorted order to reduce opposing-transfer deadlocks.</li>
+      <li><strong>How do you prevent a duplicate payment?</strong> Store/check a transaction ID and request fingerprint; matching retries return the existing outcome, a different payload conflicts.</li>
+      <li><strong>Why not claim 2,803 TPS for production?</strong> It was one local H2 test, not MySQL or production infrastructure; repeatable hardware and real DB validation are required.</li>
+      <li><strong>What does the worker count control?</strong> Number of concurrent Java tasks in the explicit simulation/load-test ExecutorService, not a tuned production server pool.</li>
+      <li><strong>How is a transfer atomic?</strong> It runs inside one database transaction; source debit, destination credit, ledger, and outcome either commit together or roll back.</li>
+      <li><strong>Is this connected to real banking/payment rails?</strong> No. The payment review and receipt are demonstration flows and do not call an external gateway.</li>
+      <li><strong>What remains to validate?</strong> MySQL/Docker integration, post-Boot-4 browser E2E, production TLS/secrets, and realistic deployment performance.</li>
+    </ul>
+    <div class="end-card">
+      <h2>Closing summary</h2>
+      <p>BMB demonstrates how a small full-stack banking application can combine role-scoped APIs, database-enforced integrity, auditable transaction processing, and bounded concurrency tests. Its strongest presentation is evidence-led: explain the design, show the measured H2 results, and state clearly where additional MySQL, browser, security, and production validation is still required.</p>
+    </div>
+
+    <h2>Source and evidence index</h2>
+    <ul>
+      <li>Project overview and API: <code>README.md</code></li>
+      <li>Architecture, flows, and data model: <code>docs/PROJECT-GUIDE.md</code></li>
+      <li>Setup: <code>LOCAL-DEVELOPMENT.md</code>, <code>e2e/README.md</code></li>
+      <li>Worker implementation: <code>backend/src/main/java/com/bmb/banking/simulation/SimulationService.java</code></li>
+      <li>Load test: <code>backend/src/test/java/com/bmb/banking/transaction/TransactionLoadIntegrationTest.java</code></li>
+      <li>Business test scenarios: <code>backend/src/main/java/com/bmb/banking/test/TestService.java</code></li>
+      <li>Validation summary: <code>evidence/assignment-validation/runtime-validation-report.md</code></li>
+      <li>Measurements: <code>evidence/assignment-validation/performance-50k.csv</code></li>
+      <li>Test record: <code>evidence/assignment-validation/test-execution.txt</code></li>
+    </ul>
+    <p class="small">Prepared from repository source and validation artifacts available on 04 December 2026. Runtime and benchmark statements are limited to the recorded evidence; generated PDF is for project explanation, not operational or financial advice.</p>
+  </article>
+</main>
+</body>
+</html>

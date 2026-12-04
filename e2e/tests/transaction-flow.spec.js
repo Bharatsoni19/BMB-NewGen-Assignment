@@ -14,6 +14,15 @@ test("creates, reads back, and reverses a persisted deposit through the dashboar
   const before = (await accountsResponse.json()).find(account => account.accountId === "ACC1001");
   expect(before).toBeTruthy();
 
+  await page.locator('.action-btn[data-action="deposit"]').click();
+  await page.locator("#destAccount").fill("ACC1001");
+  await page.locator("#amount").fill("0.01");
+  await page.locator("#txnId").fill(`E2E-CANCEL-${crypto.randomUUID()}`);
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page).toHaveURL(/payment\.html$/);
+  await page.locator("#cancelPayment").click();
+  await expect(page).toHaveURL(/dashboard\.html$/);
+
   const depositId = `E2E-DEP-${crypto.randomUUID()}`;
   await page.locator('.action-btn[data-action="deposit"]').click();
   await page.locator("#destAccount").fill("ACC1001");

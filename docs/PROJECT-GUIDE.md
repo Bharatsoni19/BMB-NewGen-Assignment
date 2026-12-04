@@ -2,6 +2,8 @@
 
 This guide is for someone opening this project for the first time. It explains what the application does, where its code lives, how the main parts communicate, and how a normal request travels through the system.
 
+For a viva/PPT-ready report with the current threading design, test matrix, measured performance, and validation limitations, see [BMB-PROJECT-REPORT.pdf](./BMB-PROJECT-REPORT.pdf) (editable source: [BMB-PROJECT-REPORT.html](./BMB-PROJECT-REPORT.html)). To regenerate the PDF after editing the HTML, open it in a browser and use **Print → Save as PDF**.
+
 ## 1. The short version
 
 BMB is a small banking transaction application made of three main pieces:
@@ -276,6 +278,27 @@ The Docker build currently copies the HTML pages, CSS, and JavaScript into its b
 - **Browser end-to-end tests:** `e2e/tests/` uses Playwright to drive a real browser through login, profile approval, payment review, demo simulation, transactions, and responsive layouts. `e2e/README.md` explains how to start it against an isolated in-memory H2 database.
 - **Reports and diagrams:** `backend/src/main/resources/reports.sql` has reporting queries. `docs/diagrams/architecture.svg` and `docs/diagrams/er-diagram.svg` are visual references.
 - **Evidence:** `evidence/assignment-validation/` contains saved validation reports and sample measurements. It is supporting evidence, not application runtime code.
+
+### Test cases and threading design
+
+The dashboard test console exposes TC01–TC10: concurrent withdrawal safety, idempotent retry, overdraw prevention, transfer atomicity, mismatched duplicate IDs, inactive-account rejection, opposing-transfer lock ordering, audit completeness, a 5,000-operation batch, and rollback after an injected failure. `TestService.runAll` runs these scenarios sequentially; TC01/TC07 create two competing workers, and TC09 uses a fixed pool of ten.
+
+The opt-in load test is in `backend/src/test/java/com/bmb/banking/transaction/TransactionLoadIntegrationTest.java`. It uses fixed worker pools of 1, 5, 10, and 20, processes 50,000 one-cent deposits per level, bounds outstanding work to eight tasks per worker, and asserts zero failures plus a final balance of ₹500.00. The application benchmark is implemented in `SimulationService.runThreadsBenchmark`; it uses dedicated simulation accounts, checks aggregate fund conservation, and persists worker and latency metrics. The separate five-branch simulation operates on demo customer accounts, so run it only with disposable/demo data.
+
+### Latest recorded validation and performance
+
+The validation record dated 2026-12-01 reports `mvn clean test -q` succeeded: 16 backend tests, 15 passed, zero failed/errors, and the opt-in load test skipped in the regular suite. The opt-in load test separately passed at all four worker counts (200,000 transactions total). Results are in `evidence/assignment-validation/`.
+
+| Workers | Transactions | Failures | Elapsed | Throughput |
+|---:|---:|---:|---:|---:|
+| 1 | 50,000 | 0 | 32,569 ms | 1,535 tx/s |
+| 5 | 50,000 | 0 | 28,320 ms | 1,765 tx/s |
+| 10 | 50,000 | 0 | 26,969 ms | 1,853 tx/s |
+| 20 | 50,000 | 0 | 17,836 ms | 2,803 tx/s |
+
+These are local H2-in-MySQL-compatibility-mode results, not a MySQL or production benchmark; environment variability is noted in the report. Browser E2E results (Chromium 6/6 and Edge 6/6) predate the Spring Boot 4 migration and were not rerun afterward. Docker/MySQL validation was also not run in the latest recorded pass.
+
+For a presentation, use the report's 10-slide outline: problem/scope, architecture, features/roles, transaction flow, data model, security, threading, tests/performance, validation gaps, conclusion. Label the H2 benchmark and demo-only scope clearly.
 
 ## 9. A practical way to explore the code
 
